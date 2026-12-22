@@ -93,6 +93,18 @@ Die ausführliche Bedienungsanleitung mit allen Funktionen und Screenshots finde
 - Rate Limiting bei Anmeldung
 - Verschlüsselung von Datei-Uploads
 - HTTP-Sicherheitsheader
+- Gesperrte Ordner und Dateien (Datenbank, Konfiguration, Logs, Backups) über `.htaccess`
+
+**Wichtig:** Die `.htaccess` wirkt nur unter Apache mit `AllowOverride All`. Prüfen: `http://ihre-domain/db/drone-dashboard-database.sqlite` darf keinen Download starten. Am sichersten liegt die Datenbank außerhalb des Webverzeichnisses.
+
+Nginx (Pfade anpassen, falls die App in einem Unterordner liegt; vor dem PHP-`location`-Block einfügen):
+
+```nginx
+location ~ ^/(\.git|backups|config|db|includes|logs|migrations)(/|$) { deny all; }
+location ~ \.(sqlite3?|db|enc|log)$ { deny all; }
+```
+
+IIS: Diese Ordner unter „Anforderungsfilterung“ → „Ausgeblendete Segmente“ eintragen.
 
 ---
 
