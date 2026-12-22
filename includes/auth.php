@@ -19,6 +19,28 @@ function ensureAuthTokensTable($db) {
 }
 
 /**
+ * Fingerprint of the current login password. Sessions store it, so that they
+ * end when the password changes.
+ */
+function getPasswordFingerprint(): string {
+    $config = @include __DIR__ . '/../config/config.php';
+    return hash('sha256', is_array($config) ? (string)($config['password_hash'] ?? '') : '');
+}
+
+/**
+ * End all other logins after the login password was changed
+ */
+function invalidateOtherLogins(): void {
+    require_once __DIR__ . '/utils.php';
+    $db = new SQLite3(getDatabasePath());
+    $db->enableExceptions(true);
+    ensureAuthTokensTable($db);
+    $db->exec('DELETE FROM auth_tokens');
+    $_SESSION['password_fingerprint'] = getPasswordFingerprint();
+    setLoginCookie();
+}
+
+/**
  * Check if the user is authenticated based on session or cookie
  * @return bool True if authenticated, false otherwise
  */
@@ -28,7 +50,16 @@ function isAuthenticated() {
             logout();
             return false;
         }
-        return true;
+        $fingerprint = getPasswordFingerprint();
+        if (!isset($_SESSION['password_fingerprint'])) {
+            $_SESSION['password_fingerprint'] = $fingerprint;
+        }
+        if (hash_equals($_SESSION['password_fingerprint'], $fingerprint)) {
+            return true;
+        }
+        // Password changed: this session is no longer valid. A remaining login cookie
+        // is checked below (the hash also changes when it is only upgraded).
+        unset($_SESSION['loggedin'], $_SESSION['login_time'], $_SESSION['password_fingerprint'], $_SESSION['is_admin']);
     }
 
     if (isset($_COOKIE['dg_dashboard_token'])) {
@@ -49,6 +80,7 @@ function isAuthenticated() {
             if ($result) {
                 $_SESSION['loggedin'] = true;
                 $_SESSION['login_time'] = time();
+                $_SESSION['password_fingerprint'] = getPasswordFingerprint();
                 return true;
             } else {
                 setcookie('dg_dashboard_token', '', time() - 3600, "/", "", true, true);

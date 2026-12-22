@@ -126,6 +126,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_password'])) {
     if (strlen($newPassword) >= 1) {
         $hash = password_hash($newPassword, PASSWORD_DEFAULT);
         updateConfig('password_hash', $hash);
+        if (function_exists('opcache_invalidate')) {
+            @opcache_invalidate($configFile, true);
+        }
+        invalidateOtherLogins();
         header('Location: admin.php?success=passwort_geaendert');
         exit;
     }
