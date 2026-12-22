@@ -455,6 +455,14 @@ function toLocalTime(?string $utcTime, string $format = 'Y-m-d H:i:s'): string {
 }
 
 /**
+ * Get the UTC range of a calendar year in local time
+ * @return array [start, end), both in 'Y-m-d H:i:s' format
+ */
+function getYearRangeUTC(int $year): array {
+    return [toUTC(sprintf('%04d-01-01 00:00:00', $year)), toUTC(sprintf('%04d-01-01 00:00:00', $year + 1))];
+}
+
+/**
  * Convert datetime from UTC to local timezone for datetime-local input
  * @param string|null $utcTime UTC datetime string (format: 'Y-m-d H:i:s')
  * @return string Local datetime string in 'Y-m-d\TH:i' format (empty string if input is null/empty)

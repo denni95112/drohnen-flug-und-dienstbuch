@@ -19,7 +19,7 @@ $db = new SQLite3($dbPath);
 $is_admin = isAdmin();
 
 // Get the selected year, default to current year if not set (define before POST handler)
-$selected_year = isset($_GET['year']) ? intval($_GET['year']) : date('Y');
+$selected_year = intval($_POST['year'] ?? $_GET['year'] ?? date('Y'));
 
 // Handle flight deletion
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_flight_id'])) {
@@ -42,6 +42,8 @@ if ($selected_year < 2024) {
     $selected_year = 2024; // Ensure the year is at least 2024
 }
 
+[$year_start_utc, $year_end_utc] = getYearRangeUTC($selected_year);
+
 // Fetch all flights, including the drone name and battery_number
 $stmt = $db->prepare("
     SELECT 
@@ -59,10 +61,11 @@ $stmt = $db->prepare("
     JOIN pilots p ON f.pilot_id = p.id
     JOIN drones d ON f.drone_id = d.id
     LEFT JOIN flight_locations l ON f.flight_location_id = l.id
-    WHERE strftime('%Y', f.flight_date) = :selected_year
+    WHERE f.flight_date >= :year_start AND f.flight_date < :year_end
     ORDER BY f.flight_date DESC
 ");
-$stmt->bindValue(':selected_year', (string)$selected_year, SQLITE3_TEXT);
+$stmt->bindValue(':year_start', $year_start_utc, SQLITE3_TEXT);
+$stmt->bindValue(':year_end', $year_end_utc, SQLITE3_TEXT);
 $flights = $stmt->execute();
 if (!$flights) {
     error_log("Error in query: " . $db->lastErrorMsg());

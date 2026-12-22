@@ -51,7 +51,7 @@ $stmt = $db->prepare("
     SELECT 
         f.drone_id,
         SUM(
-            CAST((julianday(f.flight_end_date) - julianday(f.flight_date)) * 24 * 60 * 60 AS INTEGER)
+            strftime('%s', f.flight_end_date) - strftime('%s', f.flight_date)
         ) AS total_seconds
     FROM flights f
     WHERE f.flight_end_date IS NOT NULL
