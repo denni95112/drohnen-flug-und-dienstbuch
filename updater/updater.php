@@ -454,10 +454,6 @@ class Updater {
                 curl_setopt($ch, CURLOPT_URL, $zipUrl);
                 curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
                 curl_setopt($ch, CURLOPT_NOBODY, true);
-                if ($this->debugMode) {
-                    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-                    curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
-                }
                 curl_exec($ch);
                 $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
                 curl_close($ch);
@@ -950,6 +946,16 @@ class Updater {
     }
     
     /**
+     * Optional CA bundle for servers without one (e.g. PHP on Windows):
+     * place cacert.pem from https://curl.se/ca/cacert.pem in the project root
+     * @return string|null Path or null to use the PHP default
+     */
+    private function getCaFile(): ?string {
+        $file = $this->projectRoot . '/cacert.pem';
+        return is_file($file) ? $file : null;
+    }
+    
+    /**
      * Fetch URL content
      * @param string $url URL to fetch
      * @return string|null Content or null on error
@@ -969,14 +975,12 @@ class Updater {
             curl_setopt($ch, CURLOPT_TIMEOUT, 300);
             curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 30);
             
-            // Skip SSL verification if debugMode is enabled
-            if ($this->debugMode) {
-                curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-                curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
-                $this->log('SSL verification disabled (debugMode)', 'INFO');
-            } else {
-                curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
-                curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
+            // Always verify the server: the downloaded code is installed and executed
+            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
+            $caFile = $this->getCaFile();
+            if ($caFile !== null) {
+                curl_setopt($ch, CURLOPT_CAINFO, $caFile);
             }
             
             $response = curl_exec($ch);
@@ -985,34 +989,12 @@ class Updater {
             $curlErrno = curl_errno($ch);
             curl_close($ch);
             
-            if ($curlError && !$this->debugMode) {
-                $this->log('cURL error on first attempt', 'WARNING', [
+            if ($curlError) {
+                $this->log('cURL error', 'WARNING', [
                     'error' => $curlError,
                     'errno' => $curlErrno,
                     'http_code' => $httpCode
                 ]);
-                
-                // If SSL verification failed, try without verification (less secure but works)
-                if (strpos($curlError, 'SSL') !== false || strpos($curlError, 'certificate') !== false || $curlErrno === 60) {
-                    $this->log('Retrying without SSL verification', 'INFO');
-                    $ch = curl_init();
-                    curl_setopt($ch, CURLOPT_URL, $url);
-                    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-                    curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-                    curl_setopt($ch, CURLOPT_HTTPHEADER, [
-                        'User-Agent: Drohnen-Flug-und-Dienstbuch-Updater',
-                        'Accept: application/vnd.github.v3+json'
-                    ]);
-                    curl_setopt($ch, CURLOPT_TIMEOUT, 300);
-                    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 30);
-                    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-                    curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
-                    
-                    $response = curl_exec($ch);
-                    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-                    $curlError = curl_error($ch);
-                    curl_close($ch);
-                }
             }
             
             if ($httpCode === 200 && $response !== false) {
@@ -1031,10 +1013,10 @@ class Updater {
         } elseif (ini_get('allow_url_fopen')) {
             $this->log('Using file_get_contents (allow_url_fopen)', 'INFO');
             
-            // Skip SSL verification if debugMode is enabled
-            $sslVerify = !$this->debugMode;
-            if ($this->debugMode) {
-                $this->log('SSL verification disabled for file_get_contents (debugMode)', 'INFO');
+            $sslOptions = ['verify_peer' => true, 'verify_peer_name' => true];
+            $caFile = $this->getCaFile();
+            if ($caFile !== null) {
+                $sslOptions['cafile'] = $caFile;
             }
             
             $context = stream_context_create([
@@ -1046,41 +1028,13 @@ class Updater {
                     ],
                     'timeout' => 300
                 ],
-                'ssl' => [
-                    'verify_peer' => $sslVerify,
-                    'verify_peer_name' => $sslVerify
-                ]
+                'ssl' => $sslOptions
             ]);
             
             $response = @file_get_contents($url, false, $context);
             if ($response !== false) {
                 $this->log('URL fetched successfully via file_get_contents', 'INFO', ['size' => strlen($response)]);
                 return $response;
-            }
-            
-            // Try without SSL verification if first attempt failed and not in debug mode
-            if (!$this->debugMode) {
-                $this->log('Retrying file_get_contents without SSL verification', 'INFO');
-                $context = stream_context_create([
-                    'http' => [
-                        'method' => 'GET',
-                        'header' => [
-                            'User-Agent: Drohnen-Flug-und-Dienstbuch-Updater',
-                            'Accept: application/vnd.github.v3+json'
-                        ],
-                        'timeout' => 300
-                    ],
-                    'ssl' => [
-                        'verify_peer' => false,
-                        'verify_peer_name' => false
-                    ]
-                ]);
-                
-                $response = @file_get_contents($url, false, $context);
-                if ($response !== false) {
-                    $this->log('URL fetched successfully via file_get_contents (no SSL)', 'INFO', ['size' => strlen($response)]);
-                    return $response;
-                }
             }
             
             $this->log('file_get_contents failed', 'ERROR', ['url' => $url]);

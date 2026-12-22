@@ -181,16 +181,6 @@ function checkGitHubVersion(string $currentVersion, string $owner, string $repo)
     $cacheFile = __DIR__ . '/../logs/github_version_cache.json';
     $cacheTime = 3600;
     
-    // Check if debug mode is enabled (for SSL verification)
-    $configFile = __DIR__ . '/../config/config.php';
-    $debugMode = false;
-    if (file_exists($configFile)) {
-        $config = @include $configFile;
-        if (is_array($config) && isset($config['debugMode'])) {
-            $debugMode = $config['debugMode'] === true;
-        }
-    }
-    
     // Check cache, but validate that cached data is still relevant
     if (file_exists($cacheFile)) {
         $cache = json_decode(file_get_contents($cacheFile), true);
@@ -232,25 +222,19 @@ function checkGitHubVersion(string $currentVersion, string $owner, string $repo)
         curl_setopt($ch, CURLOPT_TIMEOUT, 10);
         curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
         
-        // Use debug mode setting for SSL verification
-        if ($debugMode) {
-            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-            curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
-        } else {
-            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
-            curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
-            
-            // Try to use system CA bundle if available
-            $caBundlePaths = [
-                __DIR__ . '/../cacert.pem',
-                ini_get('curl.cainfo'),
-                getenv('SSL_CERT_FILE')
-            ];
-            foreach ($caBundlePaths as $caPath) {
-                if ($caPath && file_exists($caPath)) {
-                    curl_setopt($ch, CURLOPT_CAINFO, $caPath);
-                    break;
-                }
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
+        
+        // Try to use system CA bundle if available
+        $caBundlePaths = [
+            __DIR__ . '/../cacert.pem',
+            ini_get('curl.cainfo'),
+            getenv('SSL_CERT_FILE')
+        ];
+        foreach ($caBundlePaths as $caPath) {
+            if ($caPath && file_exists($caPath)) {
+                curl_setopt($ch, CURLOPT_CAINFO, $caPath);
+                break;
             }
         }
         
@@ -259,29 +243,6 @@ function checkGitHubVersion(string $currentVersion, string $owner, string $repo)
         $curlError = curl_error($ch);
         $curlErrno = curl_errno($ch);
         curl_close($ch);
-        
-        // If SSL verification failed and not in debug mode, try again without verification
-        if (!$debugMode && ($httpCode === 0 || $httpCode !== 200) && 
-            ($curlErrno === CURLE_SSL_CACERT || $curlErrno === CURLE_SSL_PEER_CERTIFICATE || 
-             strpos($curlError, 'SSL') !== false || strpos($curlError, 'certificate') !== false)) {
-            $ch = curl_init();
-            curl_setopt($ch, CURLOPT_URL, $url);
-            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-            curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-            curl_setopt($ch, CURLOPT_HTTPHEADER, [
-                'User-Agent: Drohnen-Flug-und-Dienstbuch',
-                'Accept: application/vnd.github.v3+json'
-            ]);
-            curl_setopt($ch, CURLOPT_TIMEOUT, 10);
-            curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
-            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-            curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
-            
-            $response = curl_exec($ch);
-            $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            $curlError = curl_error($ch);
-            curl_close($ch);
-        }
     } elseif (ini_get('allow_url_fopen')) {
         $context = stream_context_create([
             'http' => [
@@ -293,8 +254,8 @@ function checkGitHubVersion(string $currentVersion, string $owner, string $repo)
                 'timeout' => 10
             ],
             'ssl' => [
-                'verify_peer' => !$debugMode,
-                'verify_peer_name' => !$debugMode
+                'verify_peer' => true,
+                'verify_peer_name' => true
             ]
         ]);
         
