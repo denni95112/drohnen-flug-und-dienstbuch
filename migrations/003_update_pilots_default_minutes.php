@@ -32,6 +32,13 @@ function up($db) {
         return true;
     }
     
+    // Recreating the table below keeps only its original columns. If later migrations already
+    // added columns, skip it: the app always sets the minutes itself, so the default is not needed.
+    $columnCount = $db->querySingle("SELECT COUNT(*) FROM pragma_table_info('pilots')");
+    if ($columnCount > 4) {
+        return true;
+    }
+    
     // SQLite doesn't support ALTER TABLE to change default values
     // We need to recreate the table with the new default
     // Note: Transaction is already started by migration_runner.php
@@ -99,6 +106,13 @@ function down($db) {
     $result->finalize(); // Close result set to release locks
     
     if (!$hasMinutesColumn) {
+        return true;
+    }
+    
+    // Recreating the table below keeps only its original columns. If later migrations already
+    // added columns, skip it: the app always sets the minutes itself, so the default is not needed.
+    $columnCount = $db->querySingle("SELECT COUNT(*) FROM pragma_table_info('pilots')");
+    if ($columnCount > 4) {
         return true;
     }
     
