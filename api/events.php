@@ -188,6 +188,7 @@ function handleCreateEvent($db) {
  * Delete an event
  */
 function handleDeleteEvent($db, $eventId) {
+    requireAdminOrToken(); // Same rule as in view_events.php
     verifyApiCsrf();
     
     if ($eventId <= 0) {

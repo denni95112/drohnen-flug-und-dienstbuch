@@ -472,6 +472,7 @@ function handleCreateSimSession($db) {
  * Delete a flight
  */
 function handleDeleteFlight($db, $flightId) {
+    requireAdminOrToken(); // Same rule as in view_flights.php
     verifyApiCsrf();
     
     if ($flightId <= 0) {
