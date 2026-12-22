@@ -21,7 +21,9 @@ $db->busyTimeout(5000);
 $is_admin = isAdmin();
 
 // Get the selected year, default to the current year
-$selected_year = isset($_GET['year']) ? intval($_GET['year']) : date('Y');
+// (the edit and delete forms send it with POST)
+$selected_year = intval($_POST['year'] ?? $_GET['year'] ?? date('Y'));
+[$year_start_utc, $year_end_utc] = getYearRangeUTC($selected_year);
 
 // Handle event deletion
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_event_id'])) {
@@ -75,10 +77,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['edit_event_id'])) {
     } elseif (empty($pilot_ids)) {
         $error_message = 'Bitte mindestens einen Piloten auswählen.';
     } else {
+        // Pilots who are already assigned may stay, even if they were disabled later
+        $assigned_ids = [];
+        $stmt = $db->prepare('SELECT pilot_id FROM pilot_events WHERE event_id = :event_id');
+        $stmt->bindValue(':event_id', $event_id, SQLITE3_INTEGER);
+        $assigned_result = $stmt->execute();
+        while ($row = $assigned_result->fetchArray(SQLITE3_ASSOC)) {
+            $assigned_ids[] = (int)$row['pilot_id'];
+        }
+        
         $blockedDisabled = false;
         foreach ($pilot_ids as $pilot_id) {
             $pid = intval($pilot_id);
-            if ($pid > 0 && isPilotDisabled($db, $pid)) {
+            if ($pid > 0 && !in_array($pid, $assigned_ids, true) && isPilotDisabled($db, $pid)) {
                 $blockedDisabled = true;
                 break;
             }
@@ -130,12 +141,13 @@ $query = "
     FROM events e
     LEFT JOIN pilot_events ea ON e.id = ea.event_id
     LEFT JOIN pilots p ON ea.pilot_id = p.id
-    WHERE strftime('%Y', e.event_start_date) = :selected_year
+    WHERE e.event_start_date >= :year_start AND e.event_start_date < :year_end
     GROUP BY e.id
     ORDER BY e.event_start_date DESC
 ";
 $stmt = $db->prepare($query);
-$stmt->bindValue(':selected_year', $selected_year, SQLITE3_TEXT);
+$stmt->bindValue(':year_start', $year_start_utc, SQLITE3_TEXT);
+$stmt->bindValue(':year_end', $year_end_utc, SQLITE3_TEXT);
 $events_result = $stmt->execute();
 
 // Store events in array so we can iterate multiple times
@@ -158,11 +170,12 @@ $overview_query = "
         type_id,
         COUNT(*) AS event_count
     FROM events
-    WHERE strftime('%Y', event_start_date) = :selected_year
+    WHERE event_start_date >= :year_start AND event_start_date < :year_end
     GROUP BY type_id
 ";
 $overview_stmt = $db->prepare($overview_query);
-$overview_stmt->bindValue(':selected_year', $selected_year, SQLITE3_TEXT);
+$overview_stmt->bindValue(':year_start', $year_start_utc, SQLITE3_TEXT);
+$overview_stmt->bindValue(':year_end', $year_end_utc, SQLITE3_TEXT);
 $overview_result = $overview_stmt->execute();
 
 // Fetch total event hours and manpower hours by type_id
@@ -175,11 +188,12 @@ $time_query = "
             (SELECT COUNT(*) FROM pilot_events pe WHERE pe.event_id = e.id)
         ) AS total_manpower_hours
     FROM events e
-    WHERE strftime('%Y', e.event_start_date) = :selected_year
+    WHERE e.event_start_date >= :year_start AND e.event_start_date < :year_end
     GROUP BY e.type_id
 ";
 $time_stmt = $db->prepare($time_query);
-$time_stmt->bindValue(':selected_year', $selected_year, SQLITE3_TEXT);
+$time_stmt->bindValue(':year_start', $year_start_utc, SQLITE3_TEXT);
+$time_stmt->bindValue(':year_end', $year_end_utc, SQLITE3_TEXT);
 $time_result = $time_stmt->execute();
 
 // Build arrays for overview and time data
@@ -233,6 +247,9 @@ function calculateDuration($start_date_utc, $end_date_utc) {
     <?php include __DIR__ . '/../includes/header.php'; ?>
     <main>
         <h1>Dienstbuch</h1>
+        <?php if (isset($error_message)): ?>
+            <p class="error-message"><?= htmlspecialchars($error_message); ?></p>
+        <?php endif; ?>
 
         <!-- Year Filter -->
         <form method="get" action="view_events.php" class="year-filter">
@@ -240,11 +257,12 @@ function calculateDuration($start_date_utc, $end_date_utc) {
             <select name="year" id="year">
                 <?php
                 // Use prepared statement for consistency
-                $stmt = $db->prepare("SELECT MIN(strftime('%Y', event_start_date)) AS min_year FROM events");
+                $stmt = $db->prepare("SELECT MIN(event_start_date) AS min_date, MAX(event_start_date) AS max_date FROM events");
                 $result = $stmt->execute();
                 $row = $result->fetchArray(SQLITE3_ASSOC);
-                $min_year = $row['min_year'] ?? date('Y');
-                for ($year = $min_year; $year <= date('Y'); $year++) {
+                $min_year = (int)($row['min_date'] ? toLocalTime($row['min_date'], 'Y') : date('Y'));
+                $max_year = max((int)date('Y'), (int)($row['max_date'] ? toLocalTime($row['max_date'], 'Y') : 0));
+                for ($year = $min_year; $year <= $max_year; $year++) {
                     $selected = ($year == $selected_year) ? 'selected' : '';
                     echo "<option value='$year' $selected>$year</option>";
                 }

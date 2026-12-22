@@ -424,7 +424,7 @@ function handleUpdateFlight($db) {
         require_once __DIR__ . '/../includes/utils.php';
         
         // Check if flight exists
-        $stmt = $db->prepare('SELECT id FROM flights WHERE id = :id');
+        $stmt = $db->prepare('SELECT id, flight_date FROM flights WHERE id = :id');
         $stmt->bindValue(':id', $flightId, SQLITE3_INTEGER);
         $result = $stmt->execute()->fetchArray(SQLITE3_ASSOC);
         
@@ -439,6 +439,11 @@ function handleUpdateFlight($db) {
         if ($flightEndDate !== null && $flightEndDate !== '') {
             // Convert from local time to UTC
             $flightEndDateUTC = toUTC($flightEndDate);
+            // The input has no seconds, so compare whole minutes
+            if (substr($flightEndDateUTC, 0, 16) < substr($result['flight_date'], 0, 16)) {
+                sendErrorResponse('Das Enddatum muss nach dem Startdatum liegen.', 'VALIDATION_ERROR', 400);
+            }
+            $flightEndDateUTC = max($flightEndDateUTC, $result['flight_date']);
             $updates[] = 'flight_end_date = :flight_end_date';
             $params[':flight_end_date'] = $flightEndDateUTC;
         }

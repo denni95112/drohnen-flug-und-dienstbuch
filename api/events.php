@@ -51,29 +51,36 @@ function handleGetEventsList($db) {
             e.event_start_date,
             e.event_end_date,
             e.type_id,
-            e.notes,
-            GROUP_CONCAT(p.id) as pilot_ids,
-            GROUP_CONCAT(p.name) as pilot_names
+            e.notes
         FROM events e
-        LEFT JOIN pilot_events pe ON e.id = pe.event_id
-        LEFT JOIN pilots p ON pe.pilot_id = p.id
         WHERE e.event_start_date >= :start_date AND e.event_start_date <= :end_date
-        GROUP BY e.id
         ORDER BY e.event_start_date DESC
     ");
     $stmt->bindValue(':start_date', $startDateUTC, SQLITE3_TEXT);
     $stmt->bindValue(':end_date', $endDateUTC, SQLITE3_TEXT);
     $result = $stmt->execute();
     
+    // Names may contain commas, so read them row by row instead of with GROUP_CONCAT
+    $pilotStmt = $db->prepare('SELECT p.id, p.name FROM pilot_events pe JOIN pilots p ON pe.pilot_id = p.id WHERE pe.event_id = :event_id');
+    
     while ($row = $result->fetchArray(SQLITE3_ASSOC)) {
+        $pilotIds = [];
+        $pilotNames = [];
+        $pilotStmt->bindValue(':event_id', $row['id'], SQLITE3_INTEGER);
+        $pilotResult = $pilotStmt->execute();
+        while ($pilot = $pilotResult->fetchArray(SQLITE3_ASSOC)) {
+            $pilotIds[] = (string)$pilot['id'];
+            $pilotNames[] = $pilot['name'];
+        }
+        
         $events[] = [
             'id' => $row['id'],
             'event_start_date' => toLocalTime($row['event_start_date']),
             'event_end_date' => toLocalTime($row['event_end_date']),
             'type_id' => $row['type_id'],
             'notes' => $row['notes'],
-            'pilot_ids' => $row['pilot_ids'] ? explode(',', $row['pilot_ids']) : [],
-            'pilot_names' => $row['pilot_names'] ? explode(',', $row['pilot_names']) : []
+            'pilot_ids' => $pilotIds,
+            'pilot_names' => $pilotNames
         ];
     }
     
