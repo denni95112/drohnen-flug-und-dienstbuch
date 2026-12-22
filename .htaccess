@@ -1,0 +1,13 @@
+# Block direct access to data and internal files (Apache).
+# Nginx, IIS: see "Sicherheit" in README.md
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(\.git|backups|config|db|includes|logs|migrations)(/|$) - [F,L]
+</IfModule>
+
+<FilesMatch "(\.(sqlite3?|db|enc|log)|-journal|-wal|-shm|\.backup\.\d+)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+</FilesMatch>
