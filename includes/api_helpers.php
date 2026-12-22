@@ -58,8 +58,7 @@ function requireApiAuth() {
         if (session_status() === PHP_SESSION_NONE) {
             session_start();
         }
-        $_SESSION['api_authenticated_via_token'] = true;
-        $_SESSION['api_token_id'] = $tokenInfo['id'];
+        $GLOBALS['api_request_via_token'] = true;
         return; // Token auth successful
     }
     
@@ -80,12 +79,28 @@ function requireApiAdmin() {
 }
 
 /**
+ * True if this request (not just an earlier one in the same session) used a valid API token
+ */
+function isTokenRequest(): bool {
+    return !empty($GLOBALS['api_request_via_token']);
+}
+
+/**
+ * Require admin for session logins. API tokens are created by an admin and keep full access.
+ */
+function requireAdminOrToken(): void {
+    if (!isTokenRequest() && !isAdmin()) {
+        sendErrorResponse('Nur Administratoren dürfen diese Aktion ausführen.', 'AUTHORIZATION_ERROR', 403);
+    }
+}
+
+/**
  * Verify CSRF token from JSON request
  * Skips CSRF check if authenticated via API token
  */
 function verifyApiCsrf() {
     // Skip CSRF for token-authenticated requests
-    if (session_status() !== PHP_SESSION_NONE && isset($_SESSION['api_authenticated_via_token']) && $_SESSION['api_authenticated_via_token'] === true) {
+    if (isTokenRequest()) {
         return; // Token auth doesn't need CSRF
     }
     
@@ -208,8 +223,7 @@ function initApiEndpoint($requireAuth = true, $requireAdmin = false, $allowToken
             $tokenInfo = verifyApiToken();
             if ($tokenInfo !== null) {
                 // Token is valid, set API context
-                $_SESSION['api_authenticated_via_token'] = true;
-                $_SESSION['api_token_id'] = $tokenInfo['id'];
+                $GLOBALS['api_request_via_token'] = true;
                 // Token auth doesn't require admin check (tokens have full API access)
                 // Clear output and set headers
                 ob_clean();
