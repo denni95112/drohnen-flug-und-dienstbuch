@@ -1,5 +1,6 @@
 # Configuration files (contain sensitive data)
 config/config.php
+config/*.tmp.php
 manifest.json
 
 # Database files
