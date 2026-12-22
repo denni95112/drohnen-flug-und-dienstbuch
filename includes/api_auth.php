@@ -47,6 +47,7 @@ function verifyApiToken(): ?array {
     try {
         $dbPath = getDatabasePath();
         $db = new SQLite3($dbPath);
+        $db->busyTimeout(5000);
         $db->enableExceptions(true);
         
         // Check if table exists (might not exist before migration)
@@ -63,6 +64,7 @@ function verifyApiToken(): ?array {
         $stmt->bindValue(':token', $tokenHash, SQLITE3_TEXT);
         $result = $stmt->execute();
         $row = $result->fetchArray(SQLITE3_ASSOC);
+        $result->finalize(); // Release the read lock before the update below
         
         if (!$row) {
             return null;
@@ -79,7 +81,12 @@ function verifyApiToken(): ?array {
         // Update last_used_at
         $updateStmt = $db->prepare('UPDATE api_tokens SET last_used_at = datetime("now") WHERE id = :id');
         $updateStmt->bindValue(':id', $row['id'], SQLITE3_INTEGER);
-        $updateStmt->execute();
+        try {
+            $updateStmt->execute();
+        } catch (Exception $e) {
+            // Only informational: a busy database must not reject a valid token
+            error_log("API token last_used_at not updated: " . $e->getMessage());
+        }
         
         // Convert is_active to boolean
         $row['is_active'] = (int)$row['is_active'] === 1;
@@ -107,6 +114,7 @@ function createApiToken(string $name, ?string $expiresAt = null): array {
     try {
         $dbPath = getDatabasePath();
         $db = new SQLite3($dbPath);
+        $db->busyTimeout(5000);
         $db->enableExceptions(true);
         
         // Ensure table exists (might not exist before migration)
@@ -165,6 +173,7 @@ function revokeApiToken(int $tokenId): bool {
     try {
         $dbPath = getDatabasePath();
         $db = new SQLite3($dbPath);
+        $db->busyTimeout(5000);
         $db->enableExceptions(true);
         
         $stmt = $db->prepare('UPDATE api_tokens SET is_active = 0 WHERE id = :id');
@@ -188,6 +197,7 @@ function listApiTokens(): array {
     try {
         $dbPath = getDatabasePath();
         $db = new SQLite3($dbPath);
+        $db->busyTimeout(5000);
         $db->enableExceptions(true);
         
         // Check if table exists
@@ -234,6 +244,7 @@ function getApiTokenById(int $tokenId): ?array {
     try {
         $dbPath = getDatabasePath();
         $db = new SQLite3($dbPath);
+        $db->busyTimeout(5000);
         $db->enableExceptions(true);
         
         $stmt = $db->prepare('SELECT id, name, created_at, last_used_at, expires_at, is_active 

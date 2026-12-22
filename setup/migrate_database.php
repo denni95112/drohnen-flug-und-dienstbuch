@@ -20,6 +20,7 @@ if (!file_exists($dbPath)) {
 
 try {
     $db = new SQLite3($dbPath);
+    $db->busyTimeout(5000);
 } catch (Exception $e) {
     die("<pre>FEHLER: Die Datenbankdatei konnte nicht geöffnet werden.\nPfad: " . htmlspecialchars($dbPath) . "\n\nOriginal-Fehlermeldung: " . htmlspecialchars($e->getMessage()) . "</pre>");
 }
@@ -149,6 +150,7 @@ try {
                 $db->close();
                 usleep(500000);
                 $db = new SQLite3($dbPath);
+                $db->busyTimeout(5000);
                 $db->exec('PRAGMA foreign_keys = OFF');
                 $db->exec('PRAGMA busy_timeout = 5000');
                 
@@ -201,6 +203,7 @@ try {
             $db->close();
             usleep(500000);
             $db = new SQLite3($dbPath);
+            $db->busyTimeout(5000);
             $db->exec('PRAGMA foreign_keys = OFF');
             $db->exec('PRAGMA busy_timeout = 5000');
             

@@ -17,6 +17,7 @@ require_once __DIR__ . '/../includes/auth.php';
 $is_admin = isAdmin();
 $dbPath = getDatabasePath();
 $db = new SQLite3($dbPath);
+$db->busyTimeout(5000);
 
 // Note: POST handling for location creation and file upload has been moved to api/locations.php
 // File downloads still handled here (decryption requires session key)

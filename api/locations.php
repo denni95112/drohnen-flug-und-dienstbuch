@@ -11,6 +11,7 @@ initApiEndpoint(true, false);
 
 $dbPath = getDatabasePath();
 $db = new SQLite3($dbPath);
+$db->busyTimeout(5000);
 $db->enableExceptions(true);
 $db->exec('PRAGMA foreign_keys = ON');
 

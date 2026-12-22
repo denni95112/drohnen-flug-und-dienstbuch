@@ -35,6 +35,7 @@ if (!is_writable($dbDir)) {
 
 try {
     $db = new SQLite3($dbPath);
+    $db->busyTimeout(5000);
 } catch (Exception $e) {
     $error = "FEHLER: Die Datenbankdatei konnte nicht erstellt/geöffnet werden.\n\n";
     $error .= "Pfad: " . htmlspecialchars($dbPath) . "\n\n";

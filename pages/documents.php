@@ -17,6 +17,7 @@ require_once __DIR__ . '/../includes/auth.php';
 $is_admin = isAdmin();
 $dbPath = getDatabasePath();
 $db = new SQLite3($dbPath);
+$db->busyTimeout(5000);
 
 // Handle download request - requires authentication
 if (isset($_GET['download_file']) && isset($_GET['document_id'])) {

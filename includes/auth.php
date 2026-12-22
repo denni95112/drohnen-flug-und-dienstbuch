@@ -38,6 +38,7 @@ function isAuthenticated() {
             require_once __DIR__ . '/utils.php';
             $dbPath = getDatabasePath();
             $db = new SQLite3($dbPath);
+            $db->busyTimeout(5000);
             $db->enableExceptions(true);
             ensureAuthTokensTable($db);
             
@@ -82,6 +83,7 @@ function setLoginCookie() {
         require_once __DIR__ . '/utils.php';
         $dbPath = getDatabasePath();
         $db = new SQLite3($dbPath);
+        $db->busyTimeout(5000);
         $db->enableExceptions(true);
         
         ensureAuthTokensTable($db);
@@ -178,6 +180,7 @@ function logout() {
             require_once __DIR__ . '/utils.php';
             $dbPath = getDatabasePath();
             $db = new SQLite3($dbPath);
+            $db->busyTimeout(5000);
             $db->enableExceptions(true);
             ensureAuthTokensTable($db);
             $stmt = $db->prepare('DELETE FROM auth_tokens WHERE token = :token');
