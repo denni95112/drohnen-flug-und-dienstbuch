@@ -356,6 +356,8 @@ function handleDeleteLocation($db, $locationId) {
         $location = $result->fetchArray(SQLITE3_ASSOC);
         
         // Delete location
+        ensureNoFlights($db, 'flight_location_id', $locationId, 'Standort kann nicht gelöscht werden, weil Flüge eingetragen sind.');
+        
         $stmt = $db->prepare('DELETE FROM flight_locations WHERE id = :id');
         $stmt->bindValue(':id', $locationId, SQLITE3_INTEGER);
         

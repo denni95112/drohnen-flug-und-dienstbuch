@@ -235,6 +235,17 @@ function initApiEndpoint($requireAuth = true, $requireAdmin = false, $allowToken
 }
 
 /**
+ * Stop with a clear message if flights still use a record that should be deleted
+ * @param string $column Column in flights: pilot_id, drone_id or flight_location_id
+ */
+function ensureNoFlights(SQLite3 $db, string $column, int $id, string $message): void {
+    $count = (int)$db->querySingle("SELECT COUNT(*) FROM flights WHERE $column = $id");
+    if ($count > 0) {
+        sendErrorResponse($message . " ($count " . ($count === 1 ? 'Flug' : 'Flüge') . ')', 'IN_USE', 409);
+    }
+}
+
+/**
  * Whether pilots.disabled exists (migration 007).
  */
 function pilotsHasDisabledColumn(SQLite3 $db): bool {
