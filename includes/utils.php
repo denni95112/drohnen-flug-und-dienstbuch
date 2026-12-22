@@ -194,7 +194,10 @@ function checkGitHubVersion(string $currentVersion, string $owner, string $repo)
     // Check cache, but validate that cached data is still relevant
     if (file_exists($cacheFile)) {
         $cache = json_decode(file_get_contents($cacheFile), true);
-        if ($cache && isset($cache['timestamp']) && (time() - $cache['timestamp']) < $cacheTime) {
+        if (!empty($cache['failed']) && (time() - $cache['timestamp']) < 600) {
+            return $cache['data'] ?? null;
+        }
+        if ($cache && empty($cache['failed']) && isset($cache['timestamp']) && (time() - $cache['timestamp']) < $cacheTime) {
             // Validate cached data: if current version changed, invalidate cache
             if (isset($cache['data']['version']) && isset($cache['data']['available'])) {
                 // Re-validate the availability based on current version
@@ -230,7 +233,7 @@ function checkGitHubVersion(string $currentVersion, string $owner, string $repo)
             'Accept: application/vnd.github.v3+json'
         ]);
         curl_setopt($ch, CURLOPT_TIMEOUT, 10);
-        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 2);
         
         // Use debug mode setting for SSL verification
         if ($debugMode) {
@@ -306,13 +309,18 @@ function checkGitHubVersion(string $currentVersion, string $owner, string $repo)
     
     if ($httpCode !== 200 || !$response) {
         // On error, return cached data if available (even if expired)
-        if (file_exists($cacheFile)) {
-            $cache = json_decode(file_get_contents($cacheFile), true);
-            if ($cache && isset($cache['data'])) {
-                return $cache['data'];
-            }
+        $cache = file_exists($cacheFile) ? json_decode(file_get_contents($cacheFile), true) : null;
+        $data = $cache['data'] ?? null;
+        // Without internet, each page would wait for the timeout again. Retry in 10 minutes.
+        if (!is_dir(dirname($cacheFile))) {
+            @mkdir(dirname($cacheFile), 0755, true);
         }
-        return null;
+        @file_put_contents($cacheFile, json_encode([
+            'timestamp' => time(),
+            'failed' => true,
+            'data' => $data
+        ]));
+        return $data;
     }
     
     $releases = json_decode($response, true);
