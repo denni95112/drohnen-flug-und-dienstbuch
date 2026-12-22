@@ -252,7 +252,10 @@ $pendingMigrations = getPendingMigrations($db);
         
         function showMessage(message, type) {
             const container = document.getElementById('message-container');
-            container.innerHTML = '<div class="' + (type === 'success' ? 'success-message' : 'error-message') + '">' + message + '</div>';
+            const div = document.createElement('div');
+            div.className = type === 'success' ? 'success-message' : 'error-message';
+            div.textContent = message;
+            container.replaceChildren(div);
             setTimeout(() => {
                 container.innerHTML = '';
             }, 5000);
