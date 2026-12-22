@@ -29,6 +29,7 @@ $changelog = [
             'Fernpilotenschein galt am letzten Gültigkeitstag schon als abgelaufen',
         ],
         'new_features' => [
+            'Neues Design für beide Apps: gleiche Navigation, helle und dunkle Ansicht, große Schaltflächen, gut am Handy bedienbar',
             'Simulator Stunden: gemeinsame Simulatorzeit für mehrere Piloten, zählt als Flugzeit',
         ]
     ],
