@@ -68,7 +68,7 @@ function computeIsLockedLicense(array $row): bool {
         return false;
     }
     $hasValidLicense = false;
-    $currentDate = new DateTime('now', new DateTimeZone('UTC'));
+    $currentDate = getLicenseReferenceDate();
     if (!empty($row['a1_a3_license_valid_until'])) {
         $validUntil = new DateTime($row['a1_a3_license_valid_until'], new DateTimeZone('UTC'));
         if ($validUntil >= $currentDate) {
