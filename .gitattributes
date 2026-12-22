@@ -1,0 +1,2 @@
+# Not part of the release archives that the updater installs
+/.github export-ignore
