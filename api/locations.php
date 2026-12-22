@@ -240,6 +240,12 @@ function handleUploadFile($db) {
     $locationId = intval($_POST['location_id']);
     $file = $_FILES['location_file'];
     
+    $stmt = $db->prepare('SELECT id FROM flight_locations WHERE id = :id');
+    $stmt->bindValue(':id', $locationId, SQLITE3_INTEGER);
+    if (!$stmt->execute()->fetchArray(SQLITE3_ASSOC)) {
+        sendErrorResponse('Standort nicht gefunden.', 'LOCATION_NOT_FOUND', 404);
+    }
+    
     // Validate file upload
     if ($file['error'] !== UPLOAD_ERR_OK) {
         sendErrorResponse("Fehler beim Hochladen der Datei (Error Code: " . $file['error'] . ").", 'UPLOAD_ERROR', 400);
@@ -285,7 +291,7 @@ function handleUploadFile($db) {
         // Sanitize filename
         $originalName = basename($file['name']);
         $safeName = preg_replace('/[^a-zA-Z0-9._-]/', '_', $originalName);
-        $safeName = substr($safeName, 0, 255);
+        $safeName = substr($safeName, -200); // File systems allow 255 characters including ID and .enc
         
         // Read file content
         $fileContent = file_get_contents($file['tmp_name']);
@@ -317,7 +323,11 @@ function handleUploadFile($db) {
         $fullPath = __DIR__ . '/../' . $encryptedFilePath;
         
         // Store IV with encrypted file
-        file_put_contents($fullPath, $ivHex . ':' . $encryptedContent);
+        $fileData = $ivHex . ':' . $encryptedContent;
+        if (@file_put_contents($fullPath, $fileData) !== strlen($fileData)) {
+            @unlink($fullPath);
+            sendErrorResponse('Datei konnte nicht gespeichert werden. Bitte Schreibrechte und Speicherplatz prüfen.', 'UPLOAD_ERROR', 500);
+        }
         
         // Update database
         $stmt = $db->prepare('UPDATE flight_locations SET file_path = :file_path WHERE id = :id');

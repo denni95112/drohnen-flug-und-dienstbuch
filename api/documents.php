@@ -107,7 +107,7 @@ function handleUploadDocument($db) {
         // Sanitize filename
         $originalName = basename($file['name']);
         $safeName = preg_replace('/[^a-zA-Z0-9._-]/', '_', $originalName);
-        $safeName = substr($safeName, 0, 255);
+        $safeName = substr($safeName, -200); // File systems allow 255 characters including ID and .enc
         
         // Read file content
         $fileContent = file_get_contents($file['tmp_name']);
@@ -139,7 +139,11 @@ function handleUploadDocument($db) {
         $fullPath = __DIR__ . '/../' . $encryptedFilePath;
         
         // Store IV with encrypted file
-        file_put_contents($fullPath, $ivHex . ':' . $encryptedContent);
+        $fileData = $ivHex . ':' . $encryptedContent;
+        if (@file_put_contents($fullPath, $fileData) !== strlen($fileData)) {
+            @unlink($fullPath);
+            sendErrorResponse('Datei konnte nicht gespeichert werden. Bitte Schreibrechte und Speicherplatz prüfen.', 'UPLOAD_ERROR', 500);
+        }
         
         // Get description if provided
         $description = isset($_POST['description']) ? trim($_POST['description']) : null;

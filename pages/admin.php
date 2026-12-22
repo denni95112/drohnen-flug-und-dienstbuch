@@ -51,6 +51,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['download_db'])) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['db_upload']) && $_FILES['db_upload']['error'] === UPLOAD_ERR_OK) {
     require_once __DIR__ . '/../includes/csrf.php';
     verify_csrf();
+    // Check before replacing the current database
+    $uploadValid = false;
+    if (file_get_contents($_FILES['db_upload']['tmp_name'], false, null, 0, 15) === 'SQLite format 3') {
+        try {
+            $checkDb = new SQLite3($_FILES['db_upload']['tmp_name'], SQLITE3_OPEN_READONLY);
+            $checkDb->enableExceptions(true);
+            $uploadValid = $checkDb->querySingle('PRAGMA quick_check') === 'ok'
+                && (int)$checkDb->querySingle("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('pilots', 'flights', 'drones')") === 3;
+            $checkDb->close();
+        } catch (Exception $e) {
+            $uploadValid = false;
+        }
+    }
+    if (!$uploadValid) {
+        header('Location: admin.php?error=db_ungueltig');
+        exit;
+    }
     if (move_uploaded_file($_FILES['db_upload']['tmp_name'], $databasePath)) {
         header('Location: admin.php?success=db_hochgeladen');
         exit;
@@ -199,6 +216,10 @@ $dbExists = file_exists($databasePath);
     echo htmlspecialchars($messages[$_GET['success']] ?? 'Aktion erfolgreich.');
     ?>
 </div>
+<?php endif; ?>
+
+<?php if (($_GET['error'] ?? '') === 'db_ungueltig'): ?>
+<div class="error-message">Die Datei ist keine gültige Datenbank dieser App. Es wurde nichts geändert.</div>
 <?php endif; ?>
 
 <div class="admin-sections">
