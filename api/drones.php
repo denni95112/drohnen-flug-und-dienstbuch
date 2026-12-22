@@ -99,6 +99,8 @@ function handleDeleteDrone($db, $droneId) {
     }
     
     try {
+        ensureNoFlights($db, 'drone_id', $droneId, 'Drohne kann nicht gelöscht werden, weil Flüge eingetragen sind.');
+        
         $stmt = $db->prepare('DELETE FROM drones WHERE id = :id');
         $stmt->bindValue(':id', $droneId, SQLITE3_INTEGER);
         

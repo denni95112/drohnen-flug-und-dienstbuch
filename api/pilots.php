@@ -199,6 +199,8 @@ function handleDeletePilot($db, $pilotId) {
     }
     
     try {
+        ensureNoFlights($db, 'pilot_id', $pilotId, 'Pilot kann nicht gelöscht werden, weil Flüge eingetragen sind. Bitte stattdessen deaktivieren.');
+        
         $stmt = $db->prepare('DELETE FROM pilots WHERE id = :id');
         $stmt->bindValue(':id', $pilotId, SQLITE3_INTEGER);
         
