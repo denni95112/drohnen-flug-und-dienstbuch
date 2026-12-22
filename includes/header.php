@@ -213,7 +213,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['admin_password'])) {
     <div class="modal-content">
         <span class="close" id="admin-modal-close">&times;</span>
         <h2 id="admin-modal-title">Admin Login</h2>
-        <form id="admin-login-form" method="post" action="<?php echo $_SERVER['PHP_SELF']; ?>">
+        <form id="admin-login-form" method="post" action="<?php echo htmlspecialchars($_SERVER['PHP_SELF'], ENT_QUOTES, 'UTF-8'); ?>">
             <?php require_once __DIR__ . '/csrf.php'; csrf_field(); ?>
             <div id="admin-login-content">
                 <div class="form-group">
