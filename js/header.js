@@ -246,7 +246,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     // Show error message
                     if (logoutMessageContainer) {
                         logoutMessageContainer.innerHTML = '<p class="admin-error">' + 
-                            (data.error || 'Ein Fehler ist aufgetreten.') + 
+                            htmlEscape(data.error || 'Ein Fehler ist aufgetreten.') + 
                             '</p>';
                     }
                     

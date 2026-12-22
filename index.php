@@ -91,7 +91,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login - <?php echo $config['navigation_title'] ?></title>
+    <title>Login - <?php echo htmlspecialchars($config['navigation_title'] ?? '', ENT_QUOTES, 'UTF-8') ?></title>
     <link rel="stylesheet" href="css/login.css?v=<?php echo APP_VERSION; ?>">
     <link rel="manifest" href="manifest.json">
 
@@ -108,7 +108,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <img src="<?php echo htmlspecialchars($logo_path, ENT_QUOTES, 'UTF-8'); ?>" alt="Logo" class="login-logo">
         <?php endif; ?>
         <h1>Login</h1>
-        <h3><?php echo $config['navigation_title'] ?></h3>
+        <h3><?php echo htmlspecialchars($config['navigation_title'] ?? '', ENT_QUOTES, 'UTF-8') ?></h3>
         <form method="post" action="index.php" class="login-form">
             <div class="form-group">
                 <input type="password" id="password" name="password" placeholder="Passwort eingeben" required>

@@ -122,8 +122,7 @@ function renderPilotsTable(pilots) {
                     <td class="actions-cell">
                         <button type="button" 
                                 class="btn-edit edit-pilot-btn" 
-                                data-pilot-id="${pilot.id}"
-                                data-pilot-data='${JSON.stringify(pilot)}'>
+                                data-pilot-id="${pilot.id}">
                             Bearbeiten
                         </button>
                         <button type="button" 
@@ -366,14 +365,10 @@ function attachEventListeners() {
     // Edit buttons
     document.querySelectorAll('.edit-pilot-btn').forEach(btn => {
         btn.addEventListener('click', function() {
-            const pilotDataStr = this.getAttribute('data-pilot-data');
-            if (pilotDataStr) {
-                try {
-                    const pilotData = JSON.parse(pilotDataStr);
-                    openEditPilotModal(pilotData);
-                } catch (e) {
-                    console.error('Error parsing pilot data:', e);
-                }
+            const pilotId = this.getAttribute('data-pilot-id');
+            const pilotData = pilotsData.find(pilot => String(pilot.id) === pilotId);
+            if (pilotData) {
+                openEditPilotModal(pilotData);
             }
         });
     });

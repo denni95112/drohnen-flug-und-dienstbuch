@@ -143,7 +143,9 @@
         if (!notes) return '';
         
         // Simple markdown-like formatting
-        let html = notes
+        const div = document.createElement('div');
+        div.textContent = notes;
+        let html = div.innerHTML
             .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
             .replace(/\*(.*?)\*/g, '<em>$1</em>')
             .replace(/^### (.*$)/gim, '<h3>$1</h3>')
