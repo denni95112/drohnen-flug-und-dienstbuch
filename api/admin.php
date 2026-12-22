@@ -88,7 +88,9 @@ if ($action === 'create_token' && $method === 'POST') {
             $expiresAt .= ' 23:59:59';
         }
     } else {
-        $expiresAt = null;
+        http_response_code(400);
+        echo json_encode(['success' => false, 'error' => 'Ungültiges Ablaufdatum.']);
+        exit();
     }
     try {
         $result = createApiToken($name, $expiresAt);

@@ -16,6 +16,16 @@ function verifyApiToken(): ?array {
     // Get Authorization header
     $authHeader = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
     
+    // Apache does not pass this header to $_SERVER
+    if ($authHeader === '' && function_exists('getallheaders')) {
+        foreach (getallheaders() as $name => $value) {
+            if (strcasecmp($name, 'Authorization') === 0) {
+                $authHeader = $value;
+                break;
+            }
+        }
+    }
+    
     if (empty($authHeader)) {
         return null;
     }
@@ -60,9 +70,8 @@ function verifyApiToken(): ?array {
         
         // Check expiration
         if (!empty($row['expires_at'])) {
-            $expiresAt = new DateTime($row['expires_at']);
-            $now = new DateTime('now');
-            if ($expiresAt < $now) {
+            // expires_at is entered and stored in the configured local time
+            if ($row['expires_at'] < toLocalTime(getCurrentUTC())) {
                 return null; // Token expired
             }
         }
@@ -200,6 +209,8 @@ function listApiTokens(): array {
             // Mask token (show first 8 chars of hash for identification)
             // We don't store plain tokens, so we can't show the actual token
             // Instead, we'll show a masked version based on the hash
+            $row['created_at'] = toLocalTime($row['created_at']);
+            $row['last_used_at'] = $row['last_used_at'] ? toLocalTime($row['last_used_at']) : null;
             $row['token_mask'] = substr($row['name'], 0, 8) . '...';
             
             $tokens[] = $row;
