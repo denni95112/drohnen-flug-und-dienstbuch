@@ -109,7 +109,6 @@ $pendingMigrations = getPendingMigrations($db);
             margin: 8px 0;
         }
     </style>
-    <script src="../js/migrations.js"></script>
 </head>
 <body>
     <?php include __DIR__ . '/../includes/header.php'; ?>

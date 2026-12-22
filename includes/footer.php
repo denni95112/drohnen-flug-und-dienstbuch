@@ -1,8 +1,8 @@
 <?php
 // Calculate base path for assets (relative to document root)
-// This works whether footer.php is included from root or pages/ directory
+// This works whether footer.php is included from root, pages/, or updater/ directory
 $basePath = '';
-if (strpos($_SERVER['PHP_SELF'], '/pages/') !== false) {
+if (strpos($_SERVER['PHP_SELF'], '/pages/') !== false || strpos($_SERVER['PHP_SELF'], '/updater/') !== false) {
     $basePath = '../';
 }
 ?>
