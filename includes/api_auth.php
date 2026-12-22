@@ -37,6 +37,7 @@ function verifyApiToken(): ?array {
     try {
         $dbPath = getDatabasePath();
         $db = new SQLite3($dbPath);
+        $db->busyTimeout(5000);
         $db->enableExceptions(true);
         
         // Check if table exists (might not exist before migration)
@@ -98,6 +99,7 @@ function createApiToken(string $name, ?string $expiresAt = null): array {
     try {
         $dbPath = getDatabasePath();
         $db = new SQLite3($dbPath);
+        $db->busyTimeout(5000);
         $db->enableExceptions(true);
         
         // Ensure table exists (might not exist before migration)
@@ -156,6 +158,7 @@ function revokeApiToken(int $tokenId): bool {
     try {
         $dbPath = getDatabasePath();
         $db = new SQLite3($dbPath);
+        $db->busyTimeout(5000);
         $db->enableExceptions(true);
         
         $stmt = $db->prepare('UPDATE api_tokens SET is_active = 0 WHERE id = :id');
@@ -179,6 +182,7 @@ function listApiTokens(): array {
     try {
         $dbPath = getDatabasePath();
         $db = new SQLite3($dbPath);
+        $db->busyTimeout(5000);
         $db->enableExceptions(true);
         
         // Check if table exists
@@ -223,6 +227,7 @@ function getApiTokenById(int $tokenId): ?array {
     try {
         $dbPath = getDatabasePath();
         $db = new SQLite3($dbPath);
+        $db->busyTimeout(5000);
         $db->enableExceptions(true);
         
         $stmt = $db->prepare('SELECT id, name, created_at, last_used_at, expires_at, is_active 

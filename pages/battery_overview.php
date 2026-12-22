@@ -13,6 +13,7 @@ require_once __DIR__ . '/../includes/utils.php';
 require_once __DIR__ . '/../includes/version.php';
 $dbPath = getDatabasePath();
 $db = new SQLite3($dbPath);
+$db->busyTimeout(5000);
 
 $stmt = $db->prepare("SELECT id, drone_name FROM drones ORDER BY id ASC");
 $drone_result = $stmt->execute();

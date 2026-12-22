@@ -15,6 +15,7 @@ require_once __DIR__ . '/../includes/version.php';
 require_once __DIR__ . '/../includes/api_helpers.php';
 $dbPath = getDatabasePath();
 $db = new SQLite3($dbPath);
+$db->busyTimeout(5000);
 
 // Check if user has admin privileges
 $is_admin = isAdmin();

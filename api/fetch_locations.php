@@ -13,6 +13,7 @@ if (isset($config['timezone'])) {
 require_once __DIR__ . '/../includes/utils.php';
 $dbPath = getDatabasePath();
 $db = new SQLite3($dbPath);
+$db->busyTimeout(5000);
 
 // Get the selected flight date from the GET request
 $flight_date = isset($_GET['flight_date']) ? $_GET['flight_date'] : null;

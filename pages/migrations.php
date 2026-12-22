@@ -15,6 +15,7 @@ require_once __DIR__ . '/../includes/version.php';
 
 $dbPath = getDatabasePath();
 $db = new SQLite3($dbPath);
+$db->busyTimeout(5000);
 $db->exec('PRAGMA foreign_keys = ON');
 
 $isAdmin = isAdmin();

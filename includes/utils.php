@@ -151,6 +151,7 @@ function getDB(): SQLite3 {
         throw new Exception('Database file not found: ' . $dbPath);
     }
     $db = new SQLite3($dbPath);
+    $db->busyTimeout(5000);
     $db->enableExceptions(true);
     $db->exec('PRAGMA foreign_keys = ON');
     return $db;

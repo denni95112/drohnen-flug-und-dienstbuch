@@ -23,6 +23,7 @@ function checkRateLimit($action = 'login', $maxAttempts = 5, $timeWindow = 900) 
         require_once __DIR__ . '/utils.php';
         $dbPath = getDatabasePath();
         $db = new SQLite3($dbPath);
+        $db->busyTimeout(5000);
         $db->enableExceptions(true);
         
         // Ensure rate_limits table exists
@@ -90,6 +91,7 @@ function recordFailedAttempt($action = 'login') {
         require_once __DIR__ . '/utils.php';
         $dbPath = getDatabasePath();
         $db = new SQLite3($dbPath);
+        $db->busyTimeout(5000);
         $db->enableExceptions(true);
         
         // Ensure rate_limits table exists
@@ -128,6 +130,7 @@ function clearRateLimit($action = 'login') {
         require_once __DIR__ . '/utils.php';
         $dbPath = getDatabasePath();
         $db = new SQLite3($dbPath);
+        $db->busyTimeout(5000);
         $db->enableExceptions(true);
         $stmt = $db->prepare('DELETE FROM rate_limits WHERE ip_address = :ip AND action = :action');
         $stmt->bindValue(':ip', $ip, SQLITE3_TEXT);
