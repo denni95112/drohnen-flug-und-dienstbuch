@@ -111,7 +111,7 @@ function handleStartFlight($db) {
     
     try {
         // Begin transaction
-        $db->exec('BEGIN TRANSACTION');
+        $db->exec('BEGIN IMMEDIATE TRANSACTION');
         
         // Check if pilot already has ongoing flight
         $stmt = $db->prepare("SELECT id FROM flights WHERE pilot_id = :pilot_id AND flight_end_date IS NULL");
@@ -181,7 +181,7 @@ function handleEndFlight($db) {
     
     try {
         // Begin transaction
-        $db->exec('BEGIN TRANSACTION');
+        $db->exec('BEGIN IMMEDIATE TRANSACTION');
         
         // Check if flight exists and is still ongoing (optimistic lock)
         $stmt = $db->prepare("SELECT id, pilot_id, flight_end_date FROM flights WHERE id = :flight_id");
