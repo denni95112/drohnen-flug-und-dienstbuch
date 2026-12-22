@@ -611,6 +611,19 @@ class Updater {
     }
     
     /**
+     * Get the extension API version of the running PHP
+     * @return string API version (e.g. "20220829" for PHP 8.2)
+     */
+    private function getPhpApiVersion(): string {
+        foreach (['8.4' => '20240924', '8.3' => '20230831', '8.2' => '20220829', '8.1' => '20210902', '8.0' => '20200930'] as $php => $api) {
+            if (version_compare(PHP_VERSION, $php, '>=')) {
+                return $api;
+            }
+        }
+        return '20190902';
+    }
+    
+    /**
      * Get PHP version for package installation
      * @return string PHP version (e.g., '8.3', '8.2', '7.4')
      */
