@@ -425,6 +425,13 @@ function toLocalTime(?string $utcTime, string $format = 'Y-m-d H:i:s'): string {
 }
 
 /**
+ * Today at midnight, for comparing with license dates. A license is still valid on its last day.
+ */
+function getLicenseReferenceDate(): DateTime {
+    return new DateTime(toLocalTime(getCurrentUTC(), 'Y-m-d'), new DateTimeZone('UTC'));
+}
+
+/**
  * Get the UTC range of a calendar year in local time
  * @return array [start, end), both in 'Y-m-d H:i:s' format
  */

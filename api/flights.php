@@ -80,7 +80,7 @@ function handleStartFlight($db) {
         
         if ($lockOnInvalid) {
             $hasValidLicense = false;
-            $currentDate = new DateTime('now', new DateTimeZone('UTC'));
+            $currentDate = getLicenseReferenceDate();
             
             // Check A1/A3 license
             if (!empty($pilotResult['a1_a3_license_valid_until'])) {
@@ -280,7 +280,7 @@ function handleCreateFlight($db) {
         
         if ($lockOnInvalid) {
             $hasValidLicense = false;
-            $currentDate = new DateTime('now', new DateTimeZone('UTC'));
+            $currentDate = getLicenseReferenceDate();
             
             // Check A1/A3 license
             if (!empty($pilotResult['a1_a3_license_valid_until'])) {
@@ -342,7 +342,7 @@ function handleCreateFlight($db) {
         $flightId = $db->lastInsertRowID();
         
         // Update pilot's last_flight
-        $stmt = $db->prepare("UPDATE pilots SET last_flight = :flight_date WHERE id = :pilot_id");
+        $stmt = $db->prepare("UPDATE pilots SET last_flight = :flight_date WHERE id = :pilot_id AND (last_flight IS NULL OR last_flight < :flight_date)");
         $stmt->bindValue(':flight_date', $flightDateUTC, SQLITE3_TEXT);
         $stmt->bindValue(':pilot_id', $pilotId, SQLITE3_INTEGER);
         $stmt->execute();
@@ -651,7 +651,7 @@ function handleGetDashboard($db) {
         
         if ($lockOnInvalid) {
             $hasValidLicense = false;
-            $currentDate = new DateTime('now', new DateTimeZone('UTC'));
+            $currentDate = getLicenseReferenceDate();
             
             // Check A1/A3 license
             if (!empty($row['a1_a3_license_valid_until'])) {
