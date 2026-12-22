@@ -135,9 +135,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_password'])) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['logo']) && $_FILES['logo']['error'] === UPLOAD_ERR_OK) {
     require_once __DIR__ . '/../includes/csrf.php';
     verify_csrf();
-    $allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/svg+xml', 'image/webp'];
-    $fileType = $_FILES['logo']['type'] ?? '';
-    if (in_array($fileType, $allowedTypes)) {
+    // Check the file content. Type and name sent by the browser can be forged (e.g. logo.php)
+    $extensions = [
+        'image/jpeg' => 'jpg',
+        'image/png' => 'png',
+        'image/gif' => 'gif',
+        'image/svg+xml' => 'svg',
+        'image/webp' => 'webp'
+    ];
+    if (extension_loaded('fileinfo')) {
+        $fileType = (new finfo(FILEINFO_MIME_TYPE))->file($_FILES['logo']['tmp_name']);
+        $ext = $extensions[$fileType] ?? null;
+    } else {
+        $ext = strtolower(pathinfo($_FILES['logo']['name'], PATHINFO_EXTENSION));
+        $ext = $ext === 'jpeg' ? 'jpg' : $ext;
+        $ext = in_array($ext, $extensions, true) ? $ext : null;
+    }
+    if ($ext !== null) {
         $uploadDir = __DIR__ . '/../uploads/logos/';
         if (!is_dir($uploadDir)) {
             mkdir($uploadDir, 0755, true);
@@ -149,7 +163,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['logo']) && $_FILES['
                 @unlink($oldPath);
             }
         }
-        $ext = strtolower(pathinfo($_FILES['logo']['name'], PATHINFO_EXTENSION)) ?: 'png';
         $fileName = 'logo_' . time() . '_' . uniqid() . '.' . $ext;
         $filePath = $uploadDir . $fileName;
         if (move_uploaded_file($_FILES['logo']['tmp_name'], $filePath)) {
