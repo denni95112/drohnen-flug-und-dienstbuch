@@ -16,6 +16,16 @@ function verifyApiToken(): ?array {
     // Get Authorization header
     $authHeader = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
     
+    // Apache does not pass this header to $_SERVER
+    if ($authHeader === '' && function_exists('getallheaders')) {
+        foreach (getallheaders() as $name => $value) {
+            if (strcasecmp($name, 'Authorization') === 0) {
+                $authHeader = $value;
+                break;
+            }
+        }
+    }
+    
     if (empty($authHeader)) {
         return null;
     }
