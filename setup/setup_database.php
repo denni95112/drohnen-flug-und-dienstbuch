@@ -4,6 +4,18 @@ require_once __DIR__ . '/../includes/utils.php';
 
 $dbPath = getDatabasePath();
 
+// Without login, this script may only create a new database
+if (file_exists($dbPath)) {
+    require_once __DIR__ . '/../includes/auth.php';
+    $checkDb = new SQLite3($dbPath);
+    $isInstalled = $checkDb->querySingle("SELECT name FROM sqlite_master WHERE type='table' AND name='pilots'");
+    $checkDb->close();
+    if ($isInstalled && !(isAuthenticated() && isAdmin())) {
+        http_response_code(403);
+        die('Die Datenbank ist bereits eingerichtet. Bitte als Admin anmelden.');
+    }
+}
+
 $dbDir = dirname($dbPath);
 if (!is_dir($dbDir)) {
     if (!@mkdir($dbDir, 0755, true)) {

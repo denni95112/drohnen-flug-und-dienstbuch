@@ -11,6 +11,12 @@
 require_once __DIR__ . '/../includes/error_reporting.php';
 require_once __DIR__ . '/../includes/utils.php';
 require_once __DIR__ . '/../includes/version.php';
+require_once __DIR__ . '/../includes/auth.php';
+
+if (!isAuthenticated() || !isAdmin()) {
+    http_response_code(403);
+    die('Bitte zuerst als Admin anmelden.');
+}
 
 $dbPath = getDatabasePath();
 

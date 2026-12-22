@@ -3,6 +3,13 @@ require_once __DIR__ . '/includes/error_reporting.php';
 require_once __DIR__ . '/includes/version.php';
 // setup.php
 
+// Setup is only available until the app is configured. Otherwise anyone could
+// replace the passwords and the encryption key of a running installation.
+if (file_exists(__DIR__ . '/config/config.php')) {
+    header('Location: index.php');
+    exit;
+}
+
 // Detect OS
 $isWindows = strtoupper(substr(PHP_OS, 0, 3)) === 'WIN';
 $projectRoot = __DIR__;
@@ -115,8 +122,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if (!$mimeType || !in_array($mimeType, $allowedTypes)) {
                         $error = "Logo-Dateityp nicht erlaubt. Erlaubte Typen: JPEG, PNG, GIF, SVG, WebP.";
                     } else {
-                        // Generate safe filename
-                        $extension = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+                        // Generate safe filename. The extension comes from the detected type,
+                        // never from the uploaded name (e.g. .php)
+                        $extension = [
+                            'image/jpeg' => 'jpg',
+                            'image/png' => 'png',
+                            'image/gif' => 'gif',
+                            'image/svg+xml' => 'svg',
+                            'image/webp' => 'webp'
+                        ][$mimeType];
                         $safeName = 'logo_' . time() . '_' . uniqid() . '.' . $extension;
                         $targetPath = $logoDir . '/' . $safeName;
                         
@@ -163,9 +177,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             // Normalize path separators
             $database_path = str_replace(['\\', '/'], DIRECTORY_SEPARATOR, $database_path);
-            // Escape for PHP string
-            $database_path_escaped = addslashes($database_path);
-            $logo_path_escaped = addslashes($logo_path);
 
             // Create manifest.json
             $manifest = [
@@ -192,27 +203,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             file_put_contents($manifestPath, json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
 
             // Create config.php
-            $logoConfigLine = !empty($logo_path) ? "    'logo_path' => '{$logo_path_escaped}'," : '';
-            $encryption_key_escaped = addslashes($encryption_key);
-            $config = <<<PHP
-<?php
-return [
-    'navigation_title' => '{$navigation_title}',
-    'token_name' => '{$token_name}',
-    'external_documentation_url'=> '{$external_documentation_url}',
-    'debugMode' => false,
-    'timezone' => 'Europe/Berlin',
-    'database_path' => '{$database_path_escaped}',
-{$logoConfigLine}
-    'encryption' => [
-        'method' => 'aes-256-cbc',
-        'key' => '{$encryption_key_escaped}',
-        'iv' => '{$iv}',
-    ],
-    'password_hash' => '{$password_hash}', // password_hash (bcrypt/argon2)
-    'admin_hash' => '{$admin_hash}',
-];
-PHP;
+            // var_export escapes all values, so input cannot end up as PHP code
+            $configValues = [
+                'navigation_title' => $navigation_title,
+                'token_name' => $token_name,
+                'external_documentation_url' => $external_documentation_url,
+                'debugMode' => false,
+                'timezone' => 'Europe/Berlin',
+                'database_path' => $database_path,
+                'logo_path' => $logo_path,
+                'encryption' => [
+                    'method' => 'aes-256-cbc',
+                    'key' => $encryption_key,
+                    'iv' => $iv,
+                ],
+                'password_hash' => $password_hash,
+                'admin_hash' => $admin_hash,
+            ];
+            $config = "<?php\nreturn " . var_export($configValues, true) . ";\n";
             file_put_contents($configPath, $config);
 
             // Redirect to setup_database.php
