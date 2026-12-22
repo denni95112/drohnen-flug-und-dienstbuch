@@ -5,6 +5,9 @@
  */
 
 class Updater {
+    // Obsolete files are only deleted in these folders. Everything else may belong to the user.
+    private const APP_DIRECTORIES = ['api/', 'css/', 'icons/', 'includes/', 'js/', 'migrations/', 'pages/', 'setup/', 'updater/'];
+    
     private $projectRoot;
     private $githubOwner;
     private $githubRepo;
@@ -54,7 +57,11 @@ class Updater {
             'manifest.json',
             '.git/',
             '.gitignore',
-            'updater/',
+            '.htaccess',
+            'web.config',
+            'cacert.pem',
+            'backups/',
+            'db/',
             '*.sqlite',
             '*.sqlite3',
             '*.db'
@@ -243,6 +250,8 @@ class Updater {
         ]);
         
         $backupPath = null;
+        $appBackupPath = null;
+        $newFiles = [];
         $zipPath = null;
         $extractPath = null;
         
@@ -296,6 +305,22 @@ class Updater {
                 'current_files' => count($currentFiles)
             ]);
             
+            // An incomplete release must never delete or overwrite anything
+            if (!in_array('index.php', $releaseFiles) || !in_array('includes/version.php', $releaseFiles)) {
+                throw new Exception('Release is incomplete');
+            }
+            
+            // Back up everything that is changed below, for the rollback
+            $filesToBackup = [];
+            foreach (array_unique(array_merge($currentFiles, $releaseFiles)) as $file) {
+                if (is_file($this->projectRoot . '/' . $file)) {
+                    $filesToBackup[] = $file;
+                } else {
+                    $newFiles[] = $file;
+                }
+            }
+            $appBackupPath = $this->backupAppFiles($filesToBackup, $backupPath . '_app');
+            
             // Delete obsolete files
             $this->log('Removing obsolete files', 'INFO');
             $filesRemoved = 0;
@@ -335,7 +360,8 @@ class Updater {
                         }
                     } else {
                         $filesFailed++;
-                        $this->log('Failed to copy file', 'WARNING', ['file' => $file]);
+                        $this->log('Failed to copy file', 'ERROR', ['file' => $file]);
+                        throw new Exception('Datei konnte nicht geschrieben werden (Schreibrechte prüfen): ' . $file);
                     }
                 }
             }
@@ -382,9 +408,15 @@ class Updater {
             ]);
             
             // Rollback on error
-            if ($backupPath) {
+            if ($appBackupPath) {
                 try {
-                    $this->log('Attempting rollback', 'INFO', ['backup_path' => $backupPath]);
+                    $this->log('Attempting rollback', 'INFO', ['backup_path' => $appBackupPath]);
+                    foreach ($newFiles as $file) {
+                        if (is_file($this->projectRoot . '/' . $file)) {
+                            @unlink($this->projectRoot . '/' . $file);
+                        }
+                    }
+                    $this->restoreFromBackup($appBackupPath);
                     $this->restoreFromBackup($backupPath);
                     $this->log('Rollback successful', 'INFO');
                 } catch (Exception $rollbackError) {
@@ -728,9 +760,10 @@ class Updater {
         $extractedDirs = glob($extractPath . '/*', GLOB_ONLYDIR);
         if (!empty($extractedDirs)) {
             $topLevelDir = $extractedDirs[0];
-            $files = glob($topLevelDir . '/*');
-            foreach ($files as $file) {
-                $dest = $extractPath . '/' . basename($file);
+            // scandir also returns dotfiles such as .htaccess
+            foreach (array_diff(scandir($topLevelDir), ['.', '..']) as $name) {
+                $file = $topLevelDir . '/' . $name;
+                $dest = $extractPath . '/' . $name;
                 if (is_dir($file)) {
                     $this->copyDirectory($file, $dest);
                 } else {
@@ -760,11 +793,6 @@ class Updater {
                 $relativePath = str_replace($extractPath . DIRECTORY_SEPARATOR, '', $file->getPathname());
                 $relativePath = str_replace('\\', '/', $relativePath);
                 
-                // Filter out updater folder
-                if (strpos($relativePath, 'updater/') === 0) {
-                    continue;
-                }
-                
                 $files[] = $relativePath;
             }
         }
@@ -773,7 +801,7 @@ class Updater {
     }
     
     /**
-     * Get list of current files
+     * Get list of current app files (without user data)
      * @return array List of relative file paths
      */
     private function getCurrentFileList(): array {
@@ -788,8 +816,15 @@ class Updater {
                 $relativePath = str_replace($this->projectRoot . DIRECTORY_SEPARATOR, '', $file->getPathname());
                 $relativePath = str_replace('\\', '/', $relativePath);
                 
-                // Filter protected paths
-                if ($this->isProtectedPath($relativePath)) {
+                // Only app folders, without protected paths
+                $isAppFile = false;
+                foreach (self::APP_DIRECTORIES as $directory) {
+                    if (strpos($relativePath, $directory) === 0) {
+                        $isAppFile = true;
+                        break;
+                    }
+                }
+                if (!$isAppFile || $this->isProtectedPath($relativePath)) {
                     continue;
                 }
                 
@@ -819,7 +854,8 @@ class Updater {
             
             // Pattern match (wildcard)
             if (strpos($protected, '*') !== false) {
-                $pattern = str_replace('*', '.*', preg_quote($protected, '/'));
+                // preg_quote turns * into \*, so replace that
+                $pattern = str_replace('\\*', '.*', preg_quote($protected, '/'));
                 if (preg_match('/^' . $pattern . '$/', $path)) {
                     return true;
                 }
@@ -838,6 +874,10 @@ class Updater {
         @mkdir($backupPath, 0755, true);
         
         foreach ($this->protectedPaths as $protected) {
+            // The backup folder contains the backup itself, .git is never changed
+            if ($protected === 'backups/' || $protected === '.git/') {
+                continue;
+            }
             $sourcePath = $this->projectRoot . '/' . $protected;
             
             if (file_exists($sourcePath)) {
@@ -853,6 +893,25 @@ class Updater {
             }
         }
         
+        return $backupPath;
+    }
+    
+    /**
+     * Back up app files that the update changes
+     * @param array $files Relative file paths
+     * @param string $backupPath Target directory
+     * @return string Path to backup directory
+     */
+    private function backupAppFiles(array $files, string $backupPath): string {
+        foreach ($files as $file) {
+            $dest = $backupPath . '/' . $file;
+            if (!is_dir(dirname($dest))) {
+                @mkdir(dirname($dest), 0755, true);
+            }
+            if (!@copy($this->projectRoot . '/' . $file, $dest)) {
+                throw new Exception('Backup fehlgeschlagen: ' . $file);
+            }
+        }
         return $backupPath;
     }
     
