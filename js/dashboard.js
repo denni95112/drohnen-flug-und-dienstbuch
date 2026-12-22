@@ -183,7 +183,9 @@ function openStartDialog(pilotId) {
     startPilotId = pilot.id;
     document.getElementById('start-title').textContent = 'Flug starten: ' + pilot.name;
     fillSelect(document.getElementById('start-location'), dashboardData.locations || [], 'id', 'location_name');
-    fillSelect(document.getElementById('start-drone'), dashboardData.drones || [], 'id', 'drone_name');
+    // Simulator hours have their own page
+    const drones = (dashboardData.drones || []).filter(drone => drone.drone_name.toLowerCase() !== 'simulator');
+    fillSelect(document.getElementById('start-drone'), drones, 'id', 'drone_name');
     document.getElementById('start-battery').value = '';
     document.getElementById('start-no-location').hidden = (dashboardData.locations || []).length > 0;
     document.getElementById('start-error').hidden = true;
