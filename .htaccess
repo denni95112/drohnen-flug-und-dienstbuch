@@ -3,6 +3,8 @@
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
+    # Pass API tokens to PHP (needed for CGI and PHP-FPM)
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
     RewriteRule ^(\.git|backups|config|db|includes|logs|migrations)(/|$) - [F,L]
 </IfModule>
 
