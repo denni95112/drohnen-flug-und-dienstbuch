@@ -21,7 +21,7 @@ if (!isAuthenticated() || !isAdmin()) {
 $dbPath = getDatabasePath();
 
 if (!file_exists($dbPath)) {
-    die("<pre>FEHLER: Die Datenbankdatei wurde nicht gefunden.\nPfad: " . htmlspecialchars($dbPath) . "\n\nBitte führen Sie zuerst setup_database.php aus.</pre>");
+    die("<pre>FEHLER: Die Datenbankdatei wurde nicht gefunden.\nPfad: " . htmlspecialchars($dbPath) . "\n\nFühre zuerst setup_database.php aus.</pre>");
 }
 
 try {
@@ -283,10 +283,10 @@ try {
 } catch (Exception $e) {
     $errorMsg = $e->getMessage();
     if (strpos($errorMsg, 'locked') !== false || strpos($errorMsg, 'database is locked') !== false) {
-        $errors[] = "✗ Fehler beim Migrieren der Spalte: Datenbank ist gesperrt. Bitte stellen Sie sicher, dass:\n" .
+        $errors[] = "✗ Fehler beim Migrieren der Spalte: Datenbank ist gesperrt. Prüfe Folgendes:\n" .
                     "  1. Alle anderen Verbindungen zur Datenbank geschlossen sind\n" .
                     "  2. Keine anderen Skripte oder Prozesse auf die Datenbank zugreifen\n" .
-                    "  3. Versuchen Sie es nach einigen Sekunden erneut\n" .
+                    "  3. Versuche es nach einigen Sekunden noch einmal\n" .
                     "   Original-Fehler: " . $errorMsg;
     } else {
         $errors[] = "✗ Fehler beim Migrieren der Spalte: " . $errorMsg;
@@ -353,129 +353,45 @@ try {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Datenbank-Migration</title>
-    <link rel="stylesheet" href="css/styles.css?v=<?php echo APP_VERSION; ?>">
-    <style>
-        .migration-container {
-            max-width: 800px;
-            margin: 2rem auto;
-            padding: 2rem;
-            background: white;
-            border-radius: 16px;
-            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-        }
-        .migration-header {
-            text-align: center;
-            margin-bottom: 2rem;
-        }
-        .migration-header h1 {
-            color: #1e3c72;
-            margin-bottom: 0.5rem;
-        }
-        .migration-list {
-            list-style: none;
-            padding: 0;
-            margin: 1.5rem 0;
-        }
-        .migration-list li {
-            padding: 0.75rem 1rem;
-            margin-bottom: 0.5rem;
-            border-radius: 8px;
-            background: #f7fafc;
-            border-left: 4px solid #667eea;
-        }
-        .error-list {
-            list-style: none;
-            padding: 0;
-            margin: 1.5rem 0;
-        }
-        .error-list li {
-            padding: 0.75rem 1rem;
-            margin-bottom: 0.5rem;
-            border-radius: 8px;
-            background: #fef2f2;
-            border-left: 4px solid #dc2626;
-            color: #dc2626;
-        }
-        .success-message {
-            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-            color: white;
-            padding: 1.5rem;
-            border-radius: 12px;
-            margin: 1.5rem 0;
-            text-align: center;
-            font-weight: 600;
-        }
-        .warning-message {
-            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-            color: white;
-            padding: 1.5rem;
-            border-radius: 12px;
-            margin: 1.5rem 0;
-            text-align: center;
-            font-weight: 600;
-        }
-        .info-box {
-            background: linear-gradient(135deg, #f7fafc 0%, #edf2f7 100%);
-            padding: 1.5rem;
-            border-radius: 12px;
-            margin: 1.5rem 0;
-            border-left: 4px solid #667eea;
-        }
-    </style>
+    <title>Datenbank-Migration - Flug- und Dienstbuch</title>
+    <?php include __DIR__ . '/../includes/head.php'; ?>
 </head>
 <body>
-    <div class="migration-container">
-        <div class="migration-header">
-            <h1>Datenbank-Migration</h1>
-            <p>Migration von alter Datenbankstruktur zur neuen Struktur</p>
+    <main>
+        <div class="page-title">
+            <div>
+                <h1>Datenbank-Migration</h1>
+                <p class="sub">Bringt eine alte Datenbank auf den aktuellen Aufbau.</p>
+            </div>
+            <a href="../pages/dashboard.php" class="btn btn-primary">Zur Startseite</a>
         </div>
-
-        <?php if (!empty($migrations)): ?>
-            <div class="info-box">
-                <h3>Durchgeführte Migrationen:</h3>
-                <ul class="migration-list">
-                    <?php foreach ($migrations as $migration): ?>
-                        <li><?= htmlspecialchars($migration); ?></li>
-                    <?php endforeach; ?>
-                </ul>
-            </div>
-        <?php endif; ?>
-
-        <?php if (!empty($errors)): ?>
-            <div class="warning-message">
-                <h3>⚠ Warnungen/Fehler:</h3>
-                <ul class="error-list">
-                    <?php foreach ($errors as $error): ?>
-                        <li><?= htmlspecialchars($error); ?></li>
-                    <?php endforeach; ?>
-                </ul>
-            </div>
-        <?php endif; ?>
 
         <?php if (empty($errors)): ?>
-            <div class="success-message">
-                ✓ Migration erfolgreich abgeschlossen!<br>
-                Ihre Datenbank wurde auf die neueste Struktur aktualisiert.
-            </div>
+            <div class="note note-ok" role="status">Die Migration ist abgeschlossen. Die Datenbank ist auf dem neuesten Stand.</div>
         <?php else: ?>
-            <div class="warning-message">
-                ⚠ Migration mit Warnungen abgeschlossen.<br>
-                Bitte überprüfen Sie die Fehlermeldungen oben.
-            </div>
+            <div class="note note-stop" role="alert">Die Migration ist nicht vollständig durchgelaufen. Prüfe die Meldungen und lade die Seite danach neu.</div>
         <?php endif; ?>
 
-        <div style="text-align: center; margin-top: 2rem;">
-            <a href="../pages/dashboard.php" style="display: inline-block; padding: 0.75rem 1.5rem; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; text-decoration: none; border-radius: 10px; font-weight: 600; box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);">
-                Zum Dashboard
-            </a>
-        </div>
+        <?php foreach (['Fehler und Warnungen' => $errors, 'Protokoll' => $migrations] as $title => $messages): ?>
+            <?php if (!empty($messages)): ?>
+                <section class="card list">
+                    <h2 class="list-head"><?= $title; ?></h2>
+                    <?php foreach ($messages as $message): ?>
+                        <?php
+                        // The messages above start with a symbol for the result
+                        $text = preg_replace('/^(✓|→|✗|⚠)\s*/u', '', $message);
+                        $state = $title === 'Protokoll' ? (strpos($message, '✓') === 0 ? ['state-ok', 'Erledigt'] : ['', 'Unverändert']) : ['state-stop', strpos($message, '⚠') === 0 ? 'Warnung' : 'Fehler'];
+                        ?>
+                        <div class="row">
+                            <span><?= nl2br(htmlspecialchars($text)); ?></span>
+                            <span class="state <?= $state[0]; ?>"><?= $state[1]; ?></span>
+                        </div>
+                    <?php endforeach; ?>
+                </section>
+            <?php endif; ?>
+        <?php endforeach; ?>
 
-        <div class="info-box" style="margin-top: 2rem;">
-            <strong>Hinweis:</strong> Diese Migration kann sicher mehrfach ausgeführt werden. 
-            Bereits vorhandene Tabellen und Indizes werden nicht überschrieben.
-        </div>
-    </div>
+        <p class="hint">Du kannst diese Migration beliebig oft ausführen. Vorhandene Tabellen und Indizes bleiben unverändert.</p>
+    </main>
 </body>
 </html>
-

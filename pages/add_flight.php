@@ -18,67 +18,68 @@ $is_admin = isset($_GET['admin']) && $_GET['admin'] === 'true';
 // This page now only renders HTML. Data (pilots, drones, locations) is fetched via API in add_flight.js
 ?>
 
-
 <!DOCTYPE html>
 <html lang="de">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Flug hinzufügen - Drohnenpiloten</title>
-    <link rel="stylesheet" href="../css/add_flight.css?v=<?php echo APP_VERSION; ?>">
-    <link rel="stylesheet" href="../css/styles.css?v=<?php echo APP_VERSION; ?>">
-    <script src="../js/add_flight.js"></script>
+    <title>Flug nachtragen - Flug- und Dienstbuch</title>
+    <?php include __DIR__ . '/../includes/head.php'; ?>
+    <script src="../js/add_flight.js?v=<?php echo APP_VERSION; ?>"></script>
 </head>
 <body>
     <?php include __DIR__ . '/../includes/header.php'; ?>
     <main>
-        <h1>Flug hinzufügen</h1>
-        <!-- Message containers -->
-        <div id="error-container" class="error" style="display: none;"></div>
-        <div id="success-container" class="success" style="display: none;"></div>
-        
-        <form id="add-flight-form">
-            <?php require_once __DIR__ . '/../includes/csrf.php'; csrf_field(); ?>
+        <div class="page-title">
             <div>
+                <h1>Flug nachtragen</h1>
+                <p class="sub">Für Flüge, die nicht über die Startseite gestartet wurden.</p>
+            </div>
+            <a class="btn" href="view_flights.php"><?= icon('list') ?>Zu den Flügen</a>
+        </div>
+
+        <form id="add-flight-form" class="card pad form" novalidate>
+            <?php require_once __DIR__ . '/../includes/csrf.php'; csrf_field(); ?>
+            <div class="field">
                 <label for="pilot_id">Pilot</label>
                 <select name="pilot_id" id="pilot_id" required>
-                    <option value="">Lade Piloten...</option>
+                    <option value="">Lade Piloten…</option>
                 </select>
             </div>
-            <br>
-            <div>
-                <label for="flight_date">Startdatum und -zeit</label>
-                <input type="datetime-local" id="flight_date" name="flight_date" required>
+            <div class="cols">
+                <div class="field">
+                    <label for="flight_date">Beginn</label>
+                    <input type="datetime-local" id="flight_date" name="flight_date" required>
+                </div>
+                <div class="field">
+                    <label for="flight_end_date">Ende</label>
+                    <input type="datetime-local" id="flight_end_date" name="flight_end_date" required>
+                </div>
             </div>
-            <br>
-            <div>
-                <label for="flight_end_date">Enddatum und -zeit</label>
-                <input type="datetime-local" id="flight_end_date" name="flight_end_date" required>
+            <div class="cols">
+                <div class="field">
+                    <label for="drone_id">Drohne</label>
+                    <select name="drone_id" id="drone_id" required>
+                        <option value="">Lade Drohnen…</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="battery_number">Akku-Nummer</label>
+                    <input type="number" id="battery_number" name="battery_number" min="1" inputmode="numeric" required>
+                </div>
             </div>
-            <br>
-            <div>
-                <label for="drone_id">Drohne</label>
-                <select name="drone_id" id="drone_id" required>
-                    <option value="">Lade Drohnen...</option>
-                </select>
-            </div>
-            <br>
-            <div>
-                <label for="battery_number">Batterienummer</label>
-                <input type="number" id="battery_number" name="battery_number" min="1" required>
-            </div>
-            <br>
-            <div>
+            <div class="field">
                 <label for="location_id">Standort (optional)</label>
-                <select name="location_id" id="location_id">
+                <select name="location_id" id="location_id" aria-describedby="location-hint">
                     <option value="">Kein Standort</option>
                 </select>
+                <p class="hint" id="location-hint">Zur Auswahl stehen Standorte, die am Tag des Flugs angelegt wurden und höchstens 7 Tage alt sind.</p>
             </div>
-            <br>
-            <button type="submit">Flug eintragen</button>
+            <div id="error-container" class="error-message" role="alert" style="display: none;"></div>
+            <div id="success-container" class="success-message" role="status" style="display: none;"></div>
+            <button type="submit" class="btn btn-primary btn-big">Flug eintragen</button>
         </form>
     </main>
     <?php include __DIR__ . '/../includes/footer.php'; ?>
-
 </body>
 </html>

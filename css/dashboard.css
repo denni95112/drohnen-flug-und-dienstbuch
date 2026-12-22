@@ -1,6 +1,7 @@
 /* Start page: one row per pilot */
 .pilot-row { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) auto; }
 .pilot-row .btn { min-width: 146px; }
+.pilot-row strong { overflow-wrap: anywhere; }
 .pilot-minutes { font-size: 17px; color: var(--ink); }
 
 @media (max-width: 720px) {

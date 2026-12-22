@@ -64,7 +64,7 @@ function requireApiAuth() {
     
     // Fall back to session authentication
     if (!isAuthenticated()) {
-        sendErrorResponse('Authentication required', 'AUTHENTICATION_ERROR', 401);
+        sendErrorResponse('Du bist nicht mehr angemeldet. Lade die Seite neu und melde dich an.', 'AUTHENTICATION_ERROR', 401);
     }
 }
 
@@ -74,7 +74,7 @@ function requireApiAuth() {
 function requireApiAdmin() {
     requireApiAuth();
     if (!isAdmin()) {
-        sendErrorResponse('Admin privileges required', 'AUTHORIZATION_ERROR', 403);
+        sendErrorResponse('Dafür musst du als Admin angemeldet sein.', 'AUTHORIZATION_ERROR', 403);
     }
 }
 
@@ -112,7 +112,7 @@ function verifyApiCsrf() {
     }
     
     if (!isset($_SESSION['csrf_token']) || !hash_equals($_SESSION['csrf_token'], $token)) {
-        sendErrorResponse('CSRF token validation failed', 'CSRF_ERROR', 403);
+        sendErrorResponse('Die Seite ist nicht mehr aktuell. Lade sie neu und versuche es noch einmal.', 'CSRF_ERROR', 403);
     }
 }
 

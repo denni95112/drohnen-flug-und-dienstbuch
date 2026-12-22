@@ -65,7 +65,7 @@ function handleUploadDocument($db) {
     }
     
     if (!isset($_FILES['document_file'])) {
-        sendErrorResponse('Datei ist erforderlich', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte wähle eine PDF-Datei aus.', 'VALIDATION_ERROR', 400);
     }
     
     $file = $_FILES['document_file'];

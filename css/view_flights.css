@@ -1,11 +1,30 @@
-/* View Flights Styles */
+/* Flights: one row per flight, grouped by day */
+.flight-day .list-head { line-height: 1.5; }
+.day-total, .flight-row .num { font-size: 18px; }
+.flight-row { display: grid; grid-template-columns: 62px minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.4fr) 100px; gap: 4px 16px; align-items: center; padding: 10px 18px; min-height: 64px; overflow-wrap: anywhere; }
+.flight-row.with-actions { grid-template-columns: 50px minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.4fr) 100px 198px; }
+.flight-pilot { font-weight: 600; }
+.flight-place { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.map-link { flex: none; display: inline-flex; align-items: center; min-height: 44px; margin-block: -6px; padding: 0 6px; font-weight: 600; }
+.flight-duration { text-align: right; }
+.flight-actions { display: grid; gap: 8px; }
+.flight-actions .actions { justify-content: flex-end; flex-wrap: nowrap; }
+.flight-actions.shared { grid-column: 1 / -1; }
 
-/* Override view_events.css main max-width for view_flights page */
-main {
-    max-width: 1200px !important;
+@media (max-width: 1240px) {
+    .flight-row.with-actions { grid-template-columns: 62px minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.4fr) 100px; }
+    .flight-actions { grid-column: 1 / -1; }
 }
-
-/* Admin actions container in table cells */
-.admin-actions {
-    width: 100%;
+@media (max-width: 1000px) {
+    .flight-row, .flight-row.with-actions { grid-template-columns: 50px minmax(0, 1fr) auto; gap: 2px 12px; align-items: start; padding: 11px 15px; }
+    .flight-day .list-head { padding-inline: 15px; }
+    .flight-row > * { grid-column: 2 / -1; }
+    .flight-row .flight-time { grid-column: 1; grid-row: 1; }
+    .flight-row .flight-pilot { grid-column: 2; grid-row: 1; }
+    .flight-row .flight-duration { grid-column: 3; grid-row: 1 / span 2; }
+    .flight-row .flight-drone { grid-column: 2; }
+    .flight-row .flight-actions { grid-column: 2 / -1; padding-top: 6px; }
+    .map-link { margin-inline-end: -6px; }
+    .flight-actions .actions { justify-content: flex-start; flex-wrap: wrap; }
+    .flight-actions .actions > span { flex: 1 0 100%; font-weight: 500; }
 }

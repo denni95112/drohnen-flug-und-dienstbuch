@@ -47,7 +47,7 @@ function closeAdminModal() {
 
 // Close modal on outside click
 document.addEventListener('click', event => {
-    if (event.target === document.getElementById('admin-modal')) closeAdminModal();
+    if (event.target === document.getElementById('admin-modal') || event.target.closest('[data-close-admin]')) closeAdminModal();
 });
 
 // Attach event listeners when DOM is ready
@@ -133,7 +133,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     // Show success message
                     if (logoutMessageContainer) {
                         logoutMessageContainer.innerHTML = '<p class="success-message">' + 
-                            htmlEscape(data.message || 'Erfolgreich zu normalem Benutzer zurückgewechselt!') + 
+                            htmlEscape(data.message || 'Der Admin-Modus ist beendet.') + 
                             '</p>';
                     }
                     
@@ -159,7 +159,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             } catch (error) {
                 // Show error message with actual error details
-                let errorMessage = 'Ein Fehler ist aufgetreten. Bitte versuchen Sie es erneut.';
+                let errorMessage = 'Das hat nicht geklappt. Versuche es noch einmal.';
                 if (error.message) {
                     errorMessage = error.message;
                 }
@@ -258,7 +258,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     // Show success message
                     if (messageContainer) {
                         messageContainer.innerHTML = '<p class="success-message">' + 
-                            htmlEscape(data.message || 'Erfolgreich als Admin angemeldet!') + 
+                            htmlEscape(data.message || 'Du bist als Admin angemeldet.') + 
                             '</p>';
                     }
                     
@@ -276,7 +276,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             } catch (error) {
                 // Show error message with actual error details
-                let errorMessage = 'Ein Fehler ist aufgetreten. Bitte versuchen Sie es erneut.';
+                let errorMessage = 'Das hat nicht geklappt. Versuche es noch einmal.';
                 if (error.message) {
                     errorMessage = error.message;
                 }

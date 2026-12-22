@@ -98,7 +98,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 
                 // Validate file size
                 if ($file['size'] > $maxSize) {
-                    $error = "Logo-Datei ist zu groß. Maximale Größe: 2MB.";
+                    $error = "Das Logo ist zu groß. Erlaubt sind höchstens 2 MB.";
                 } else {
                     // Validate file type
                     $mimeType = null;
@@ -120,7 +120,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
                     
                     if (!$mimeType || !in_array($mimeType, $allowedTypes)) {
-                        $error = "Logo-Dateityp nicht erlaubt. Erlaubte Typen: JPEG, PNG, GIF, SVG, WebP.";
+                        $error = "Dieses Dateiformat geht nicht als Logo. Nimm JPEG, PNG, GIF, SVG oder WebP.";
                     } else {
                         // Generate safe filename. The extension comes from the detected type,
                         // never from the uploaded name (e.g. .php)
@@ -137,7 +137,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         if (@move_uploaded_file($file['tmp_name'], $targetPath)) {
                             $logo_path = 'uploads/logos/' . $safeName;
                         } else {
-                            $error = "Fehler beim Speichern des Logos. Bitte überprüfen Sie die Schreibrechte für das Verzeichnis 'uploads/logos'.";
+                            $error = "Das Logo konnte nicht gespeichert werden. Prüfe die Schreibrechte für das Verzeichnis 'uploads/logos'.";
                         }
                     }
                 }
@@ -145,7 +145,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif (isset($_FILES['logo']) && $_FILES['logo']['error'] !== UPLOAD_ERR_NO_FILE) {
             // Handle other upload errors
             $uploadErrors = [
-                UPLOAD_ERR_INI_SIZE => "Die Datei überschreitet die upload_max_filesize Direktive in php.ini.",
+                UPLOAD_ERR_INI_SIZE => "Das Logo ist zu groß für diesen Server (upload_max_filesize in der php.ini).",
                 UPLOAD_ERR_FORM_SIZE => "Die Datei überschreitet die MAX_FILE_SIZE Direktive im HTML-Formular.",
                 UPLOAD_ERR_PARTIAL => "Die Datei wurde nur teilweise hochgeladen.",
                 UPLOAD_ERR_NO_TMP_DIR => "Fehlender temporärer Ordner.",
@@ -229,117 +229,110 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     } else {
         if (empty($error)) {
-            $error = "Bitte füllen Sie alle erforderlichen Felder aus.";
+            $error = "Fülle alle Felder aus, die nicht als optional markiert sind.";
         }
     }
 }
 ?>
-
+<?php
+// Keep the entered text after an error. Passwords and the file have to be entered again.
+$old = function (string $field): string {
+    return htmlspecialchars((string)($_POST[$field] ?? ''), ENT_QUOTES, 'UTF-8');
+};
+?>
 <!DOCTYPE html>
 <html lang="de">
 <head>
     <meta charset="UTF-8">
-    <title>Setup - Flug- und Dienstbuch</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Einrichtung - Flug- und Dienstbuch</title>
+    <?php include __DIR__ . '/includes/head.php'; ?>
     <link rel="stylesheet" href="css/setup.css?v=<?php echo APP_VERSION; ?>">
-    <script src="js/setup.js"></script>
+    <script src="js/setup.js?v=<?php echo urlencode(APP_VERSION); ?>"></script>
 </head>
 <body>
-    <h1>Einrichtung</h1>
+    <?php require_once __DIR__ . '/includes/icons.php'; echo iconSprite(); ?>
+    <main class="solo">
+        <form method="post" enctype="multipart/form-data" class="solo-box">
+            <svg class="mark" aria-hidden="true"><use href="#i-drone"/></svg>
+            <div>
+                <h1>Flug- und Dienstbuch einrichten</h1>
+                <p class="sub">Das machst du einmal. Danach meldest du dich mit dem Passwort an.</p>
+            </div>
 
-    <?php if (!empty($error)): ?>
-        <div class="error"><?= htmlspecialchars($error) ?></div>
-    <?php endif; ?>
+            <?php if (!empty($error)): ?>
+                <div class="error-message" role="alert"><?= htmlspecialchars($error) ?></div>
+            <?php endif; ?>
 
-    <form method="post" enctype="multipart/form-data">
-    <label>
-        Logo (Optional)
-        <span class="tooltip">?
-            <span class="tooltiptext">Lade ein Logo hoch, das vor dem Navigations-Titel angezeigt wird. Erlaubte Formate: JPEG, PNG, GIF, SVG, WebP (max. 2MB)</span>
-        </span>
-    </label>
-    <input type="file" name="logo" accept="image/jpeg,image/png,image/gif,image/svg+xml,image/webp">
+            <section class="card pad stack">
+                <h2>Eure Einheit</h2>
+                <div class="field">
+                    <label for="name">Name der App</label>
+                    <input type="text" id="name" name="name" value="<?= $old('name') ?>" placeholder="z. B. Drohnendashboard Feuerwehr Musterstadt" required>
+                </div>
+                <div class="field">
+                    <label for="short_name">Kurzname</label>
+                    <input type="text" id="short_name" name="short_name" value="<?= $old('short_name') ?>" placeholder="z. B. DB F Musterstadt" aria-describedby="short-name-hint" required>
+                    <p class="hint" id="short-name-hint">Steht unter dem App-Symbol, wenn du die App auf dem Handy installierst.</p>
+                </div>
+                <div class="field">
+                    <label for="navigation_title">Name der Einheit</label>
+                    <input type="text" id="navigation_title" name="navigation_title" value="<?= $old('navigation_title') ?>" placeholder="z. B. Drohnengruppe Musterstadt" aria-describedby="navigation-title-hint" required>
+                    <p class="hint" id="navigation-title-hint">Steht in der Navigation und bei der Anmeldung.</p>
+                </div>
+                <div class="field">
+                    <label for="logo">Logo (optional)</label>
+                    <input type="file" id="logo" name="logo" accept="image/jpeg,image/png,image/gif,image/svg+xml,image/webp">
+                    <p class="hint">JPEG, PNG, GIF, SVG oder WebP, höchstens 2 MB</p>
+                </div>
+            </section>
 
-    <label>
-        WebApp Name
-        <span class="tooltip">?
-            <span class="tooltiptext">Beispiel: „Drohnendashboard Feuerwehr Musterstadt“</span>
-        </span>
-    </label>
-    <input type="text" name="name" required>
+            <section class="card pad stack">
+                <h2>Passwörter</h2>
+                <div class="field">
+                    <label for="password">Anmelde-Passwort</label>
+                    <input type="password" id="password" name="password" autocomplete="new-password" aria-describedby="password-hint" required>
+                    <p class="hint" id="password-hint">Ein gemeinsames Passwort für alle. Es gibt keine Benutzerkonten.</p>
+                </div>
+                <div class="field">
+                    <label for="admin_password">Admin-Passwort</label>
+                    <input type="password" id="admin_password" name="admin_password" autocomplete="new-password" aria-describedby="admin-password-hint" required>
+                    <p class="hint" id="admin-password-hint">Schaltet nach der Anmeldung die Verwaltung frei.</p>
+                </div>
+            </section>
 
-    <label>
-        Short Name
-        <span class="tooltip">?
-            <span class="tooltiptext">Der Name unter dem App-Icon nach der Installation, z. B. „DB F Musterstadt“</span>
-        </span>
-    </label>
-    <input type="text" name="short_name" required>
+            <section class="card pad stack">
+                <h2>Datenbank</h2>
+                <div class="field">
+                    <label for="database_path_dropdown">Speicherort</label>
+                    <select name="database_path_dropdown" id="database_path_dropdown" aria-describedby="database-path-hint" required>
+                        <?php foreach ($suggestedPaths as $path => $label): ?>
+                            <option value="<?= htmlspecialchars($path) ?>"<?= $old('database_path_dropdown') === htmlspecialchars($path, ENT_QUOTES, 'UTF-8') ? ' selected' : '' ?>><?= htmlspecialchars($label) ?></option>
+                        <?php endforeach; ?>
+                        <option value="custom"<?= $old('database_path_dropdown') === 'custom' ? ' selected' : '' ?>>Eigener Pfad</option>
+                    </select>
+                </div>
+                <div class="field" id="database_path_custom_field">
+                    <label for="database_path_custom">Eigener Pfad</label>
+                    <input type="text" name="database_path_custom" id="database_path_custom" value="<?= $old('database_path_custom') ?>" placeholder="<?= $isWindows ? 'C:/data/drone-dashboard-database.sqlite' : '/var/data/drone-dashboard-database.sqlite' ?>">
+                </div>
+                <div class="hint prose" id="database-path-hint">
+                    <p>Am sichersten liegt die Datenbank außerhalb des Web-Verzeichnisses. Pfade ohne <?= $isWindows ? 'Laufwerk' : 'führenden Schrägstrich' ?> gelten ab dem Ordner der App. Erkanntes Betriebssystem: <?= $isWindows ? 'Windows' : 'Linux/Unix' ?>.</p>
+                    <p>Merke dir den Pfad, wenn du auch das Einsatztagebuch verwendest.</p>
+                </div>
+            </section>
 
-    <label>
-        Navigations-Titel
-        <span class="tooltip">?
-            <span class="tooltiptext">Wird meist identisch mit dem WebApp-Namen verwendet</span>
-        </span>
-    </label>
-    <input type="text" name="navigation_title" required>
+            <section class="card pad stack">
+                <h2>Einsatztagebuch</h2>
+                <div class="field">
+                    <label for="external_documentation_url">Adresse (optional)</label>
+                    <input type="text" id="external_documentation_url" name="external_documentation_url" value="<?= $old('external_documentation_url') ?>" inputmode="url" placeholder="https://" aria-describedby="external-url-hint">
+                    <p class="hint" id="external-url-hint">Wenn du auch das Einsatztagebuch nutzt, erscheint es in der Navigation. Später geht das in der Datei <code>config/config.php</code>.</p>
+                </div>
+            </section>
 
-    <label>
-        WebApp Passwort
-        <span class="tooltip">?
-            <span class="tooltiptext">Ein gemeinsames Passwort für alle Nutzer – es gibt keine Benutzerkonten</span>
-        </span>
-    </label>
-    <input type="password" name="password" required>
-
-    <label>
-        Admin Passwort
-        <span class="tooltip">?
-            <span class="tooltiptext">Verwende dieses Passwort für erweiterte Administratorfunktionen</span>
-        </span>
-    </label>
-    <input type="password" name="admin_password" required>
-
-    <label>
-        Einsatzdoku URL
-        <span class="tooltip">?
-            <span class="tooltiptext">Du verwendest auch die Einsatzdoku? Füge hier den Link dazu ein. Alternativ geht dies auch später in config Datei</span>
-        </span>
-    </label>
-    <input type="text" name="external_documentation_url">
-
-    <label>
-        Datenbank-Pfad (Merke dir den Pfad, wenn du auch das Einsatztagebuch verwendest)
-        <span class="tooltip">?
-            <span class="tooltiptext">
-                <strong>Sicherheitshinweis:</strong> Speichere die Datenbank außerhalb des Web-Verzeichnisses!<br><br>
-                <strong>Beispiele:</strong><br>
-                <?php if ($isWindows): ?>
-                Windows: C:/data/drone-dashboard-database.sqlite oder ..\\data\\drone-dashboard-database.sqlite<br>
-                <?php else: ?>
-                Linux: /var/data/drone-dashboard-database.sqlite oder ../data/drone-dashboard-database.sqlite<br>
-                <?php endif; ?>
-                Relativ: db/drone-dashboard-database.sqlite (Standard, weniger sicher)<br><br>
-                Wähle einen empfohlenen Pfad oder verwende "Eigener Pfad" für eine benutzerdefinierte Option.
-            </span>
-        </span>
-    </label>
-    <select name="database_path_dropdown" id="database_path_dropdown" required>
-        <?php foreach ($suggestedPaths as $path => $label): ?>
-            <option value="<?= htmlspecialchars($path) ?>"><?= htmlspecialchars($label) ?></option>
-        <?php endforeach; ?>
-        <option value="custom">Eigener Pfad...</option>
-    </select>
-    <input type="text" name="database_path_custom" id="database_path_custom" placeholder="Eigener Pfad eingeben...">
-    <small>
-        <?php if ($isWindows): ?>
-            Betriebssystem erkannt: Windows
-        <?php else: ?>
-            Betriebssystem erkannt: Linux/Unix
-        <?php endif; ?>
-    </small>
-
-    <input type="submit" value="Einrichten und loslegen">
-</form>
+            <button type="submit" class="btn btn-primary btn-big">App einrichten</button>
+        </form>
+    </main>
 </body>
 </html>

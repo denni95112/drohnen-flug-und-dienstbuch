@@ -1,0 +1,25 @@
+/* Lists of pilots, drones, locations and documents */
+.record { align-items: start; }
+.record p { overflow-wrap: anywhere; }
+.record strong { overflow-wrap: anywhere; margin-right: 8px; }
+.record .actions { justify-content: flex-end; }
+.record-off strong { color: var(--muted); }
+
+.pilot-record { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) auto; }
+.license { display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 2px 8px; margin: 0; }
+.license dt { font-weight: 600; font-size: 15px; }
+.license dd { font-size: 15px; min-width: 0; overflow-wrap: anywhere; }
+
+/* The file input lies invisibly on its button, so that keyboard and screen reader can use it */
+.file-button { position: relative; overflow: hidden; }
+.file-button input[type="file"] { position: absolute; inset: -1px; width: calc(100% + 2px); max-width: none; height: calc(100% + 2px); opacity: 0; cursor: pointer; }
+.file-button input[type="file"]::file-selector-button { width: 100%; height: 100%; cursor: pointer; }
+.file-button:focus-within { outline: 3px solid var(--act); outline-offset: 2px; }
+
+@media (max-width: 1180px) {
+    .record:not(.drone-record) { grid-template-columns: minmax(0, 1fr); }
+    .record:not(.drone-record) .actions { justify-content: flex-start; }
+}
+@media (max-width: 600px) {
+    .record:not(.drone-record) .actions > *, .record:not(.drone-record) .file-button { flex: 1 1 auto; }
+}

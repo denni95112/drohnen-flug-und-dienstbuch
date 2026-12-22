@@ -74,16 +74,10 @@ while ($row = $time_result->fetchArray(SQLITE3_ASSOC)) {
     }
 }
 
-/**
- * Format seconds into hours and minutes
- * @param int $seconds Total seconds
- * @return string Formatted duration string (e.g., "02h 30m")
- */
-function formatDuration($seconds) {
-    $hours = floor($seconds / 3600);
-    $minutes = floor(($seconds % 3600) / 60);
-    $secs = $seconds % 60;
-    return sprintf("%02dh %02dm", $hours, $minutes);
+/** Seconds as "21 min" or "1:32 h" */
+function formatDuration(int $seconds): string {
+    $minutes = intdiv(max(0, $seconds), 60);
+    return $minutes < 60 ? "$minutes min" : sprintf('%d:%02d h', intdiv($minutes, 60), $minutes % 60);
 }
 ?>
 
@@ -92,61 +86,45 @@ function formatDuration($seconds) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Batterienutzung Übersicht</title>
+    <title>Akkus - Flug- und Dienstbuch</title>
+    <?php include __DIR__ . '/../includes/head.php'; ?>
     <link rel="stylesheet" href="../css/battery_overview.css?v=<?php echo APP_VERSION; ?>">
-    <link rel="stylesheet" href="../css/styles.css?v=<?php echo APP_VERSION; ?>">
 </head>
 <body>
     <?php include __DIR__ . '/../includes/header.php'; ?>
     <main>
-        <h1>Akku Übersicht</h1>
-        <div class="overview-container">
-            <?php if (empty($drones)): ?>
-                <div class="empty-state">
-                    <p>Keine Drohnen verfügbar.</p>
-                </div>
-            <?php else: ?>
-                <?php foreach ($drones as $drone): ?>
-                    <div class="drone-section">
-                        <div class="drone-header">
-                            <h2><?= htmlspecialchars($drone['name']); ?></h2>
-                            <div class="flight-time-badge">
-                                <?= $drone['total_flight_time'] > 0 
-                                    ? formatDuration($drone['total_flight_time']) 
-                                    : 'Keine Flüge'; ?>
-                            </div>
-                        </div>
-                        <div class="flight-time-info">
-                            <strong>Gesamte Flugzeit:</strong> 
-                            <?= $drone['total_flight_time'] > 0 
-                                ? formatDuration($drone['total_flight_time']) 
-                                : 'Keine Flüge aufgezeichnet'; ?>
-                        </div>
-                        <?php if (empty($drone['batteries'])): ?>
-                            <div class="no-batteries">
-                                <p>Keine Batterienutzung aufgezeichnet.</p>
-                            </div>
-                        <?php else: ?>
-                            <div class="batteries-list">
-                                <h3>Batterienutzung</h3>
-                                <ul>
-                                    <?php foreach ($drone['batteries'] as $battery): ?>
-                                        <li class="battery-item">
-                                            <span class="battery-number">
-                                                Batterie <?= htmlspecialchars($battery['battery_number']); ?>
-                                            </span>
-                                            <span class="usage-count">
-                                                <?= htmlspecialchars($battery['usage_count']); ?> Nutzungen
-                                            </span>
-                                        </li>
-                                    <?php endforeach; ?>
-                                </ul>
-                            </div>
-                        <?php endif; ?>
-                    </div>
-                <?php endforeach; ?>
-            <?php endif; ?>
+        <div class="page-title">
+            <div>
+                <h1>Akkus</h1>
+                <p class="sub">Wie oft jeder Akku geflogen wurde, mit der gesamten Flugzeit je Drohne.</p>
+            </div>
         </div>
+
+        <?php if (empty($drones)): ?>
+            <p class="card empty">Noch keine Drohnen angelegt. <a href="manage_drones.php">Drohne anlegen</a></p>
+        <?php else: ?>
+            <div class="grid battery-grid">
+                <?php foreach ($drones as $drone): ?>
+                    <section class="card list">
+                        <h2 class="list-head">
+                            <span><?= htmlspecialchars($drone['name']); ?></span>
+                            <?php if ($drone['total_flight_time'] > 0): ?>
+                                <span class="battery-total"><span class="num"><?= formatDuration($drone['total_flight_time']); ?></span> Flugzeit</span>
+                            <?php endif; ?>
+                        </h2>
+                        <?php if (empty($drone['batteries'])): ?>
+                            <p class="empty"><?= $drone['total_flight_time'] > 0 ? 'Ohne Akku.' : 'Noch keine Flüge.'; ?></p>
+                        <?php endif; ?>
+                        <?php foreach ($drone['batteries'] as $battery): ?>
+                            <div class="row">
+                                <strong>Akku <?= htmlspecialchars($battery['battery_number']); ?></strong>
+                                <span><span class="num"><?= (int)$battery['usage_count']; ?></span> <?= (int)$battery['usage_count'] === 1 ? 'Flug' : 'Flüge'; ?></span>
+                            </div>
+                        <?php endforeach; ?>
+                    </section>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
     </main>
     <?php include __DIR__ . '/../includes/footer.php'; ?>
 </body>

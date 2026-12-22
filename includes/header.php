@@ -75,7 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['admin_password'])) {
     $isAjax = !empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest';
     
     if (checkRateLimit('admin_login', 3, 1800)) {
-        $admin_error = 'Zu viele fehlgeschlagene Admin-Anmeldeversuche. Bitte versuchen Sie es später erneut.';
+        $admin_error = 'Zu viele falsche Passwörter. Versuche es später noch einmal.';
         if ($isAjax) {
             header('Content-Type: application/json');
             echo json_encode(['success' => false, 'error' => $admin_error]);
@@ -99,7 +99,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['admin_password'])) {
                 header('Content-Type: application/json');
                 echo json_encode([
                     'success' => true, 
-                    'message' => 'Erfolgreich als Admin angemeldet!'
+                    'message' => 'Du bist als Admin angemeldet.'
                 ]);
                 exit();
             } else {
@@ -108,7 +108,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['admin_password'])) {
             }
         } else {
             recordFailedAttempt('admin_login');
-            $admin_error = 'Falsches Admin-Passwort!';
+            $admin_error = 'Das Admin-Passwort ist falsch.';
             sleep(1);
             if ($isAjax) {
                 header('Content-Type: application/json');
@@ -200,12 +200,14 @@ ob_start(); ?>
                     <input type="password" id="admin_password" name="admin_password" required autocomplete="current-password">
                 </div>
                 <div id="admin-message-container"></div>
-                <button type="submit" class="btn btn-primary">Als Admin anmelden</button>
+                <button type="submit" class="btn btn-primary btn-big">Als Admin anmelden</button>
+                <button type="button" class="btn" data-close-admin>Abbrechen</button>
             </div>
             <div id="admin-logout-content" class="stack" style="display: none;">
                 <p>Du bleibst angemeldet, kannst aber keine Admin-Funktionen mehr nutzen.</p>
                 <div id="admin-logout-message-container"></div>
-                <button type="button" id="admin-logout-confirm" class="btn btn-primary">Admin-Modus beenden</button>
+                <button type="button" id="admin-logout-confirm" class="btn btn-primary btn-big">Admin-Modus beenden</button>
+                <button type="button" class="btn" data-close-admin>Abbrechen</button>
             </div>
         </form>
     </div>
@@ -215,4 +217,4 @@ ob_start(); ?>
     // Define base path for API calls - works from root or pages/ directory
     window.basePath = '<?php echo $basePath; ?>';
 </script>
-<script src="<?php echo $basePath; ?>js/header.js"></script>
+<script src="<?php echo $basePath; ?>js/header.js?v=<?php echo urlencode(APP_VERSION); ?>"></script>

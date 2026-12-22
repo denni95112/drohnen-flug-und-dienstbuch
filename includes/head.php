@@ -4,7 +4,8 @@
  * Include it in every page inside <head>, before page-specific styles.
  */
 require_once __DIR__ . '/version.php';
-$assetBase = (strpos($_SERVER['PHP_SELF'], '/pages/') !== false || strpos($_SERVER['PHP_SELF'], '/updater/') !== false) ? '../' : '';
+// Pages in the app folder itself (index.php, setup.php) or one folder below
+$assetBase = realpath(dirname($_SERVER['SCRIPT_FILENAME'])) === dirname(__DIR__) ? '' : '../';
 ?>
 <script>
     // Before the first paint, so that the page does not flash in the wrong theme

@@ -1,4 +1,4 @@
-// View Flights JavaScript
+// Flights: search in the page and edit dialog for admins
 
 // Get CSRF token
 function getCsrfToken() {
@@ -6,161 +6,124 @@ function getCsrfToken() {
     return csrfInput ? csrfInput.value : '';
 }
 
-// Show message
-function showMessage(message, type = 'success') {
-    const container = document.getElementById(type === 'success' ? 'message-container' : 'error-container');
-    if (container) {
-        container.innerHTML = `<p class="${type}">${escapeHtml(message)}</p>`;
-        setTimeout(() => {
-            container.innerHTML = '';
-        }, 5000);
-    } else {
-        // Fallback: use alert if container doesn't exist
-        alert(message);
-    }
+// Seconds as "21 min" or "1:32 h" (same rule as formatDuration in view_flights.php)
+function formatDuration(seconds) {
+    const minutes = Math.floor(seconds / 60);
+    return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')} h`;
 }
 
-// Escape HTML
-function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
-}
-
-// Format date for datetime-local input (Y-m-d\TH:i)
-function formatDateForInput(dateString) {
-    if (!dateString) return '';
-    // Convert from 'Y-m-d H:i:s' (local time) to 'Y-m-d\TH:i' format for datetime-local input
-    const date = new Date(dateString.replace(' ', 'T'));
-    if (isNaN(date.getTime())) {
-        // Fallback: try to parse as-is
-        const parts = dateString.split(' ');
-        if (parts.length >= 2) {
-            return parts[0] + 'T' + parts[1].substring(0, 5);
-        }
-        return '';
-    }
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    const hours = String(date.getHours()).padStart(2, '0');
-    const minutes = String(date.getMinutes()).padStart(2, '0');
-    return `${year}-${month}-${day}T${hours}:${minutes}`;
-}
-
-// Open edit flight modal
-function openEditFlightModal(flightId, flightEndDate, batteryNumber) {
-    if (!window.isAdmin) return;
+// Every word must occur, so "jana mavic" finds Jana's flights with the Mavic
+function filterFlights() {
+    const words = document.getElementById('flight-search').value.toLowerCase().split(/\s+/).filter(Boolean);
+    let anyVisible = false;
     
-    const modal = document.getElementById('editFlightModal');
-    if (!modal) return;
-    
-    // Populate form fields
-    document.getElementById('edit_flight_id').value = flightId;
-    document.getElementById('edit_flight_end_date').value = formatDateForInput(flightEndDate);
+    document.querySelectorAll('.flight-day').forEach(day => {
+        let seconds = 0;
+        let dayVisible = false;
+        day.querySelectorAll('.flight-row').forEach(row => {
+            const text = row.dataset.search.toLowerCase();
+            row.hidden = !words.every(word => text.includes(word));
+            if (row.hidden) return;
+            dayVisible = true;
+            seconds += Number(row.dataset.seconds);
+        });
+        day.hidden = !dayVisible;
+        day.querySelector('.day-total').textContent = seconds > 0 ? formatDuration(seconds) : '';
+        anyVisible = anyVisible || dayVisible;
+    });
+    document.getElementById('no-match').hidden = anyVisible || words.length === 0 || !document.querySelector('.flight-day');
+}
+
+// ---- Edit dialog ----
+let editOpener = null;
+
+function showEditError(message) {
+    const box = document.getElementById('edit-error');
+    box.textContent = message;
+    box.hidden = !message;
+}
+
+function openEditFlightModal(button) {
+    editOpener = button;
+    showEditError('');
+    document.getElementById('edit_flight_id').value = button.dataset.flightId;
+    document.getElementById('edit_flight_end_date').value = button.dataset.flightEndDate;
     
     // Simulator sessions are stored with battery number 0 (no battery)
-    const hasBattery = batteryNumber !== '0';
+    const hasBattery = button.dataset.batteryNumber !== '0';
     const batteryInput = document.getElementById('edit_battery_number');
-    batteryInput.value = hasBattery ? batteryNumber : '';
+    batteryInput.value = hasBattery ? button.dataset.batteryNumber : '';
     batteryInput.disabled = !hasBattery;
     document.getElementById('edit_battery_group').style.display = hasBattery ? '' : 'none';
     
-    modal.style.display = 'block';
+    document.getElementById('editFlightModal').style.display = 'block';
+    document.getElementById('edit_flight_end_date').focus();
 }
 
-// Close edit flight modal
 function closeEditFlightModal() {
-    const modal = document.getElementById('editFlightModal');
-    if (modal) {
-        modal.style.display = 'none';
-    }
+    document.getElementById('editFlightModal').style.display = 'none';
+    if (editOpener) editOpener.focus();
+    editOpener = null;
 }
 
-// Update flight
-async function updateFlight(flightData) {
+async function updateFlight(event) {
+    event.preventDefault();
+    const flightEndDate = document.getElementById('edit_flight_end_date').value;
+    const batteryInput = document.getElementById('edit_battery_number');
+    const batteryNumber = batteryInput.disabled ? null : parseInt(batteryInput.value);
+    
+    if (!flightEndDate) {
+        showEditError('Bitte Datum und Uhrzeit für das Ende angeben.');
+        return;
+    }
+    if (batteryNumber !== null && !(batteryNumber > 0)) {
+        showEditError('Bitte eine Akku-Nummer ab 1 angeben.');
+        return;
+    }
+    
+    const submitBtn = document.querySelector('#editFlightForm button[type="submit"]');
+    submitBtn.disabled = true;
     try {
-        const basePath = window.basePath || '';
-        const response = await fetch(`${basePath}api/flights.php?action=update`, {
+        const response = await fetch(`${window.basePath || ''}api/flights.php?action=update`, {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                id: parseInt(flightData.id),
-                flight_end_date: flightData.flight_end_date,
-                battery_number: flightData.battery_number === null ? null : parseInt(flightData.battery_number),
+                id: parseInt(document.getElementById('edit_flight_id').value),
+                flight_end_date: flightEndDate,
+                battery_number: batteryNumber,
                 csrf_token: getCsrfToken()
             })
         });
-        
         const data = await response.json();
         
         if (data.success) {
-            showMessage('Flug erfolgreich aktualisiert', 'success');
-            closeEditFlightModal();
-            // Reload page to show updated data
             window.location.reload();
         } else {
-            showMessage(data.error || 'Fehler beim Aktualisieren des Flugs', 'error');
+            showEditError(data.error || 'Der Flug konnte nicht gespeichert werden.');
         }
     } catch (error) {
         console.error('Error updating flight:', error);
-        showMessage('Fehler beim Aktualisieren des Flugs: ' + error.message, 'error');
+        showEditError('Keine Verbindung zum Server. Der Flug wurde nicht geändert.');
+    } finally {
+        submitBtn.disabled = false;
     }
 }
 
-// Initialize
 document.addEventListener('DOMContentLoaded', function() {
-    if (!window.isAdmin) return;
+    document.getElementById('flight-search').addEventListener('input', filterFlights);
+    document.getElementById('year').addEventListener('change', event => event.target.form.submit());
     
-    // Edit flight buttons
-    document.querySelectorAll('.edit-flight-btn').forEach(btn => {
-        btn.addEventListener('click', function() {
-            const flightId = this.getAttribute('data-flight-id');
-            const flightEndDate = this.getAttribute('data-flight-end-date') || '';
-            const batteryNumber = this.getAttribute('data-battery-number') || '';
-            openEditFlightModal(flightId, flightEndDate, batteryNumber);
-        });
+    const modal = document.getElementById('editFlightModal');
+    if (!window.isAdmin || !modal) return;
+    
+    document.querySelectorAll('.edit-flight-btn').forEach(button => {
+        button.addEventListener('click', () => openEditFlightModal(button));
     });
-    
-    // Edit flight form
-    const editForm = document.getElementById('editFlightForm');
-    if (editForm) {
-        editForm.addEventListener('submit', function(e) {
-            e.preventDefault();
-            const flightId = document.getElementById('edit_flight_id').value;
-            const flightEndDate = document.getElementById('edit_flight_end_date').value;
-            const batteryInput = document.getElementById('edit_battery_number');
-            const batteryNumber = batteryInput.disabled ? null : batteryInput.value;
-            
-            if (!flightEndDate || batteryNumber === '') {
-                showMessage('Bitte füllen Sie alle erforderlichen Felder aus.', 'error');
-                return;
-            }
-            
-            if (batteryNumber !== null && parseInt(batteryNumber) <= 0) {
-                showMessage('Bitte geben Sie eine gültige Batterienummer ein.', 'error');
-                return;
-            }
-            
-            updateFlight({ id: flightId, flight_end_date: flightEndDate, battery_number: batteryNumber });
-        });
-    }
-    
-    // Close modal on close button click
-    const modalClose = document.querySelector('#editFlightModal .modal-close');
-    if (modalClose) {
-        modalClose.addEventListener('click', closeEditFlightModal);
-    }
-    
-    // Close modal on outside click
-    const editModal = document.getElementById('editFlightModal');
-    if (editModal) {
-        editModal.addEventListener('click', function(e) {
-            if (e.target === editModal) {
-                closeEditFlightModal();
-            }
-        });
-    }
+    document.getElementById('editFlightForm').addEventListener('submit', updateFlight);
+    modal.addEventListener('click', event => {
+        if (event.target === modal || event.target.closest('[data-close-edit]')) closeEditFlightModal();
+    });
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && modal.style.display === 'block') closeEditFlightModal();
+    });
 });

@@ -119,14 +119,14 @@ function handleCreateLocation($db) {
     require_once __DIR__ . '/../includes/utils.php';
     
     if (empty($locationName)) {
-        sendErrorResponse('Bitte geben Sie einen Standortnamen ein.', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte gib einen Namen für den Standort ein.', 'VALIDATION_ERROR', 400);
     }
     
     $validLat = validateLatitude($latitude);
     $validLng = validateLongitude($longitude);
     
     if ($validLat === false || $validLng === false) {
-        sendErrorResponse('Bitte geben Sie gültige Koordinaten ein.', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte gib gültige Koordinaten ein.', 'VALIDATION_ERROR', 400);
     }
     
     try {
@@ -177,15 +177,15 @@ function handleUpdateLocation($db) {
     $createdAt = isset($data['created_at']) ? trim($data['created_at']) : null;
     
     if ($locationId <= 0) {
-        sendErrorResponse('Invalid location ID', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Standort nicht gefunden.', 'VALIDATION_ERROR', 400);
     }
     
     if (empty($locationName)) {
-        sendErrorResponse('Bitte geben Sie einen Standortnamen ein.', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte gib einen Namen für den Standort ein.', 'VALIDATION_ERROR', 400);
     }
     
     if (empty($createdAt)) {
-        sendErrorResponse('Bitte geben Sie ein Datum ein.', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte gib ein Datum ein.', 'VALIDATION_ERROR', 400);
     }
     
     try {
@@ -235,7 +235,7 @@ function handleUploadFile($db) {
     verifyApiCsrf();
     
     if (!isset($_POST['location_id']) || !isset($_FILES['location_file'])) {
-        sendErrorResponse('Location ID and file are required', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte wähle eine Datei aus.', 'VALIDATION_ERROR', 400);
     }
     
     $locationId = intval($_POST['location_id']);
@@ -356,7 +356,7 @@ function handleDeleteLocation($db, $locationId) {
     verifyApiCsrf();
     
     if ($locationId <= 0) {
-        sendErrorResponse('Invalid location ID', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Standort nicht gefunden.', 'VALIDATION_ERROR', 400);
     }
     
     try {

@@ -30,28 +30,24 @@ function generateRequestId() {
     return Date.now().toString(36) + Math.random().toString(36).substring(2);
 }
 
-// Show error message
-function showError(message) {
-    const container = document.getElementById('error-message-container');
-    if (container) {
-        container.textContent = message;
-        container.style.display = 'block';
-        setTimeout(() => {
-            container.style.display = 'none';
-        }, 5000);
-    }
+// Show a message; only its own timer may hide it again
+const messageTimers = {};
+
+function showMessage(id, message, duration) {
+    const container = document.getElementById(id);
+    container.textContent = message;
+    container.style.display = 'block';
+    clearTimeout(messageTimers[id]);
+    messageTimers[id] = setTimeout(() => { container.style.display = 'none'; }, duration);
 }
 
-// Show success message
+function showError(message) {
+    showMessage('error-message-container', message, 8000);
+    if (!dashboardData) document.getElementById('pilot-summary').textContent = 'Piloten nicht geladen';
+}
+
 function showSuccess(message) {
-    const container = document.getElementById('success-message-container');
-    if (container) {
-        container.textContent = message;
-        container.style.display = 'block';
-        setTimeout(() => {
-            container.style.display = 'none';
-        }, 3000);
-    }
+    showMessage('success-message-container', message, 3000);
 }
 
 // Fetch dashboard data from API
@@ -73,11 +69,11 @@ async function fetchDashboardData(force = false) {
             dashboardData = data.data;
             renderDashboard(dashboardData);
         } else {
-            showError(data.error || 'Fehler beim Laden der Daten');
+            showError(data.error || 'Die Piloten konnten nicht geladen werden.');
         }
     } catch (error) {
         console.error('Error fetching dashboard data:', error);
-        showError('Fehler beim Laden der Daten: ' + error.message);
+        showError('Keine Verbindung zum Server. Die Anzeige ist vielleicht nicht aktuell.');
     } finally {
         isRefreshing = false;
     }

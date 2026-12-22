@@ -106,15 +106,15 @@ function handleCreateEvent($db) {
     
     // Validation
     if (empty($eventStartDate) || empty($eventEndDate) || empty($typeId) || empty($notes)) {
-        sendErrorResponse('Bitte füllen Sie alle erforderlichen Felder aus.', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte fülle alle Felder aus.', 'VALIDATION_ERROR', 400);
     }
     
     if (!in_array($typeId, [1, 2, 3])) {
-        sendErrorResponse('Ungültiger Ereignistyp.', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte wähle einen Typ aus.', 'VALIDATION_ERROR', 400);
     }
     
     if (strtotime($eventEndDate) <= strtotime($eventStartDate)) {
-        sendErrorResponse('Das Enddatum muss nach dem Startdatum liegen.', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Das Ende muss nach dem Beginn liegen.', 'VALIDATION_ERROR', 400);
     }
     
     if (empty($pilotIds) || !is_array($pilotIds)) {
@@ -147,7 +147,7 @@ function handleCreateEvent($db) {
         
         if (!$stmt->execute()) {
             $db->exec('ROLLBACK');
-            sendErrorResponse('Fehler beim Erstellen des Ereignisses.', 'DATABASE_ERROR', 500);
+            sendErrorResponse('Fehler beim Erstellen des Dienstes.', 'DATABASE_ERROR', 500);
         }
         
         $eventId = $db->lastInsertRowID();
@@ -167,10 +167,10 @@ function handleCreateEvent($db) {
         $db->exec('COMMIT');
         
         // Log request
-        $response = ['success' => true, 'message' => 'Ereignis erfolgreich erstellt', 'data' => ['event_id' => $eventId]];
+        $response = ['success' => true, 'message' => 'Dienst erfolgreich erstellt', 'data' => ['event_id' => $eventId]];
         logRequest($db, $requestId, 'create_event', $response);
         
-        sendSuccessResponse(['event_id' => $eventId], 'Das Ereignis wurde erfolgreich hinzugefügt.');
+        sendSuccessResponse(['event_id' => $eventId], 'Der Dienst ist im Dienstbuch eingetragen.');
         
     } catch (Exception $e) {
         $db->exec('ROLLBACK');
@@ -180,7 +180,7 @@ function handleCreateEvent($db) {
             'file' => $e->getFile(),
             'line' => $e->getLine()
         ]);
-        sendErrorResponse('Fehler beim Erstellen des Ereignisses.', 'DATABASE_ERROR', 500);
+        sendErrorResponse('Fehler beim Erstellen des Dienstes.', 'DATABASE_ERROR', 500);
     }
 }
 
@@ -192,7 +192,7 @@ function handleDeleteEvent($db, $eventId) {
     verifyApiCsrf();
     
     if ($eventId <= 0) {
-        sendErrorResponse('Invalid event ID', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Dienst nicht gefunden.', 'VALIDATION_ERROR', 400);
     }
     
     try {
@@ -201,14 +201,14 @@ function handleDeleteEvent($db, $eventId) {
         $stmt->bindValue(':id', $eventId, SQLITE3_INTEGER);
         
         if (!$stmt->execute()) {
-            sendErrorResponse('Fehler beim Löschen des Ereignisses.', 'DATABASE_ERROR', 500);
+            sendErrorResponse('Fehler beim Löschen des Dienstes.', 'DATABASE_ERROR', 500);
         }
         
         if ($db->changes() === 0) {
-            sendErrorResponse('Ereignis nicht gefunden.', 'EVENT_NOT_FOUND', 404);
+            sendErrorResponse('Dienst nicht gefunden.', 'EVENT_NOT_FOUND', 404);
         }
         
-        sendSuccessResponse(null, 'Ereignis erfolgreich gelöscht');
+        sendSuccessResponse(null, 'Dienst erfolgreich gelöscht');
         
     } catch (Exception $e) {
         logError("Event delete error: " . $e->getMessage(), [
@@ -216,7 +216,7 @@ function handleDeleteEvent($db, $eventId) {
             'file' => $e->getFile(),
             'line' => $e->getLine()
         ]);
-        sendErrorResponse('Fehler beim Löschen des Ereignisses.', 'DATABASE_ERROR', 500);
+        sendErrorResponse('Fehler beim Löschen des Dienstes.', 'DATABASE_ERROR', 500);
     }
 }
 
