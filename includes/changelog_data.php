@@ -26,6 +26,7 @@ $changelog = [
             'Verständliche Meldung, wenn Piloten, Drohnen oder Standorte wegen vorhandener Flüge nicht gelöscht werden können',
             'Installierte App zeigte die Anmeldeseite trotz bestehender Anmeldung',
             'Lange Wartezeiten ohne Internetverbindung',
+            'Fernpilotenschein galt am letzten Gültigkeitstag schon als abgelaufen',
         ],
         'new_features' => [
             'Simulator Stunden: gemeinsame Simulatorzeit für mehrere Piloten, zählt als Flugzeit',
