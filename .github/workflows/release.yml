@@ -1,0 +1,39 @@
+# Every push to "release" publishes a new release if APP_VERSION in
+# includes/version.php was raised. Installed apps offer it as an update.
+name: Release
+
+on:
+  push:
+    branches: [release]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Check version and code
+        id: check
+        run: bash .github/scripts/check.sh
+
+      - name: Create release
+        if: steps.check.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.check.outputs.version }}
+        run: |
+          if ! php .github/scripts/release-notes.php "$VERSION" > "$RUNNER_TEMP/notes.md"; then
+            echo "::error file=includes/changelog_data.php::Add a changelog entry for version $VERSION first"
+            exit 1
+          fi
+          gh release create "$VERSION" --target "$GITHUB_SHA" --title "$VERSION" \
+            --notes-file "$RUNNER_TEMP/notes.md" --latest

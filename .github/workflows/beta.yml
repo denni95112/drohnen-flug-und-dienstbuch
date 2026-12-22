@@ -1,0 +1,82 @@
+# Every push to "staging" publishes a beta of the upcoming version, e.g. 1.2.3-beta.1.
+#
+# Installed apps must never offer a beta as an update. All published versions ignore
+# releases that are marked as pre-release, so --prerelease below is essential.
+name: Beta
+
+on:
+  push:
+    branches: [staging]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: beta
+  cancel-in-progress: false
+
+jobs:
+  beta:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Check version and code
+        id: check
+        run: bash .github/scripts/check.sh
+
+      - name: Create beta release
+        if: steps.check.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.check.outputs.version }}
+        run: |
+          last=$(git tag --list "$VERSION-beta.*" | sed -nE 's/.*-beta\.([0-9]+)$/\1/p' | sort -n | tail -n 1)
+          tag="$VERSION-beta.$(( ${last:-0} + 1 ))"
+
+          {
+            echo "**Beta-Version zum Testen, nicht für den produktiven Einsatz.** Vorher die Datenbank sichern."
+            echo
+            php .github/scripts/release-notes.php "$VERSION" || echo "Commit: $GITHUB_SHA"
+          } > "$RUNNER_TEMP/notes.md"
+
+          # The app inside the beta reports the beta version, so it offers the final
+          # release as an update later. This commit is only reachable through the tag.
+          sed -i "s/^define('APP_VERSION', '$VERSION')/define('APP_VERSION', '$tag')/" includes/version.php
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --quiet -m "Beta $tag" includes/version.php
+          git tag "$tag"
+          git push --quiet origin "refs/tags/$tag"
+
+          gh release create "$tag" --verify-tag --title "$tag" \
+            --notes-file "$RUNNER_TEMP/notes.md" --prerelease --latest=false
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+
+      - name: Make sure that the beta is not offered as an update
+        if: steps.check.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prerelease=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .prerelease)
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          if [ "$prerelease" != "true" ] || [ "$latest" = "$TAG" ]; then
+            gh release delete "$TAG" --yes --cleanup-tag
+            echo "::error::$TAG was not marked as pre-release and has been deleted"
+            exit 1
+          fi
+
+      # The apps only look at the first page of the release list (30 entries). Too many
+      # betas would hide the final releases there, so keep the newest 5.
+      - name: Delete old betas
+        if: steps.check.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release list --limit 100 --json tagName,isPrerelease,createdAt \
+            --jq '[.[] | select(.isPrerelease and (.tagName | test("-beta\\.[0-9]+$")))] | sort_by(.createdAt) | reverse | .[5:] | .[].tagName' |
+          while IFS= read -r old; do
+            gh release delete "$old" --yes --cleanup-tag
+          done
