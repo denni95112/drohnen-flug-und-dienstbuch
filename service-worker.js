@@ -1,10 +1,9 @@
-const CACHE_NAME = 'dashboard-cache-v1';
+const CACHE_NAME = 'dashboard-cache-v2';
+// Only static files, relative to the app folder. Never cache PHP pages: a cached index.php
+// showed the login form even to users who were still logged in.
 const urlsToCache = [
-    '/',
-    '/index.php',
-    '/css/styles.css',
-    '/icons/icon-192x192.png',
-    '/icons/icon-512x512.png'
+    'icons/icon-192x192.png',
+    'icons/icon-512x512.png'
 ];
 
 // Install the service worker
@@ -46,7 +45,6 @@ self.addEventListener('activate', (event) => {
 
 // Fetch requests and serve cached assets
 self.addEventListener('fetch', (event) => {
-    console.log('Fetching:', event.request.url);
     event.respondWith(
         caches.match(event.request).then((response) => {
             return response || fetch(event.request);

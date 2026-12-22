@@ -2,7 +2,7 @@
 
 // Service Worker registration
 if ('serviceWorker' in navigator) {
-    const swPath = './service-worker.js';
+    const swPath = '../service-worker.js';
     navigator.serviceWorker.register(swPath)
         .then((registration) => {
             console.log('ServiceWorker registered:', registration);
