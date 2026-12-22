@@ -9,6 +9,7 @@ Eine Progressive Web App (PWA) zur Verwaltung von Drohnen-Flugprotokollen, Pilot
 ## ✨ Funktionen
 
 - ✈️ **Flugprotokoll-Verwaltung** – Flüge erfassen, starten und beenden
+- 🎮 **Simulator Stunden** – Gemeinsame Simulatorzeit für mehrere Piloten eintragen, zählt als Flugzeit
 - 👨‍✈️ **Pilot-Verwaltung** – Lizenzverwaltung, Mindestflugzeiten
 - 🔋 **Batterie-Verfolgung** – Nutzung pro Drohne überwachen
 - 📍 **Standort-Verwaltung** – Flugstandorte mit GPS und optionalen Datei-Uploads
@@ -101,7 +102,7 @@ Die ausführliche Bedienungsanleitung mit allen Funktionen und Screenshots finde
 
 | Endpunkt | Funktion |
 |----------|----------|
-| `/api/flights.php` | Flugoperationen (start, end, create, list) |
+| `/api/flights.php` | Flugoperationen (start, end, create, create_sim, list) |
 | `/api/pilots.php` | Pilot-Verwaltung |
 | `/api/drones.php` | Drohnen-Verwaltung |
 | `/api/locations.php` | Standort-Verwaltung |

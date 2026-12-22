@@ -58,7 +58,13 @@ function openEditFlightModal(flightId, flightEndDate, batteryNumber) {
     // Populate form fields
     document.getElementById('edit_flight_id').value = flightId;
     document.getElementById('edit_flight_end_date').value = formatDateForInput(flightEndDate);
-    document.getElementById('edit_battery_number').value = batteryNumber || '';
+    
+    // Simulator sessions are stored with battery number 0 (no battery)
+    const hasBattery = batteryNumber !== '0';
+    const batteryInput = document.getElementById('edit_battery_number');
+    batteryInput.value = hasBattery ? batteryNumber : '';
+    batteryInput.disabled = !hasBattery;
+    document.getElementById('edit_battery_group').style.display = hasBattery ? '' : 'none';
     
     modal.style.display = 'block';
 }
@@ -83,7 +89,7 @@ async function updateFlight(flightData) {
             body: JSON.stringify({
                 id: parseInt(flightData.id),
                 flight_end_date: flightData.flight_end_date,
-                battery_number: parseInt(flightData.battery_number),
+                battery_number: flightData.battery_number === null ? null : parseInt(flightData.battery_number),
                 csrf_token: getCsrfToken()
             })
         });
@@ -125,14 +131,15 @@ document.addEventListener('DOMContentLoaded', function() {
             e.preventDefault();
             const flightId = document.getElementById('edit_flight_id').value;
             const flightEndDate = document.getElementById('edit_flight_end_date').value;
-            const batteryNumber = document.getElementById('edit_battery_number').value;
+            const batteryInput = document.getElementById('edit_battery_number');
+            const batteryNumber = batteryInput.disabled ? null : batteryInput.value;
             
-            if (!flightEndDate || !batteryNumber) {
+            if (!flightEndDate || batteryNumber === '') {
                 showMessage('Bitte füllen Sie alle erforderlichen Felder aus.', 'error');
                 return;
             }
             
-            if (parseInt(batteryNumber) <= 0) {
+            if (batteryNumber !== null && parseInt(batteryNumber) <= 0) {
                 showMessage('Bitte geben Sie eine gültige Batterienummer ein.', 'error');
                 return;
             }

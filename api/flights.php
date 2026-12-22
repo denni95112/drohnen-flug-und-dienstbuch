@@ -25,6 +25,8 @@ if ($method === 'POST' && $action === 'start') {
     handleEndFlight($db);
 } elseif ($method === 'POST' && $action === 'create') {
     handleCreateFlight($db);
+} elseif ($method === 'POST' && $action === 'create_sim') {
+    handleCreateSimSession($db);
 } elseif ($method === 'POST' && $action === 'update') {
     handleUpdateFlight($db);
 } elseif ($method === 'DELETE' && isset($_GET['id'])) {
@@ -34,7 +36,7 @@ if ($method === 'POST' && $action === 'start') {
 } elseif ($method === 'GET' && $action === 'list') {
     handleGetFlightsList($db);
 } else {
-    sendErrorResponse('Invalid endpoint. Use ?action=start|end|create|update|dashboard|list or ?id= for DELETE', 'INVALID_ENDPOINT', 404);
+    sendErrorResponse('Invalid endpoint. Use ?action=start|end|create|create_sim|update|dashboard|list or ?id= for DELETE', 'INVALID_ENDPOINT', 404);
 }
 
 /**
@@ -359,6 +361,110 @@ function handleCreateFlight($db) {
         ]);
         sendErrorResponse('Fehler beim Eintragen des Flugs.', 'DATABASE_ERROR', 500);
     }
+}
+
+/**
+ * Get the ID of the "Simulator" drone, creating it on first use
+ */
+function getSimulatorDroneId($db) {
+    $id = $db->querySingle("SELECT id FROM drones WHERE drone_name = 'Simulator' COLLATE NOCASE ORDER BY id LIMIT 1");
+    if ($id) {
+        return $id;
+    }
+    $db->exec("INSERT INTO drones (drone_name) VALUES ('Simulator')");
+    return $db->lastInsertRowID();
+}
+
+/**
+ * Create a simulator session (from add_sim_hours.php)
+ * Stores one flight per pilot, so simulator time counts like normal flight time.
+ * battery_number 0 means "no battery". The license lock does not apply to the simulator.
+ */
+function handleCreateSimSession($db) {
+    verifyApiCsrf();
+    $data = getJsonRequest();
+    
+    $startDate = validateDateTime((string)($data['sim_start_date'] ?? ''));
+    $duration = filter_var($data['duration_minutes'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 1440]]);
+    $pilotIds = is_array($data['pilot_ids'] ?? null) ? array_values(array_unique(array_map('intval', $data['pilot_ids']))) : [];
+    $requestId = $data['request_id'] ?? '';
+    
+    // Check for duplicate request
+    checkDuplicateRequest($db, $requestId, 'create_sim');
+    
+    // Validation
+    if ($startDate === false) {
+        sendErrorResponse('Bitte geben Sie eine gültige Startzeit ein.', 'VALIDATION_ERROR', 400);
+    }
+    if ($duration === false) {
+        sendErrorResponse('Bitte geben Sie eine Dauer zwischen 1 und 1440 Minuten ein.', 'VALIDATION_ERROR', 400);
+    }
+    if (empty($pilotIds)) {
+        sendErrorResponse('Bitte mindestens einen Piloten auswählen.', 'VALIDATION_ERROR', 400);
+    }
+    
+    $stmt = $db->prepare('SELECT id FROM pilots WHERE id = :pilot_id');
+    foreach ($pilotIds as $pilotId) {
+        $stmt->bindValue(':pilot_id', $pilotId, SQLITE3_INTEGER);
+        if (!$stmt->execute()->fetchArray(SQLITE3_ASSOC)) {
+            sendErrorResponse('Pilot nicht gefunden.', 'PILOT_NOT_FOUND', 404);
+        }
+        if (isPilotDisabled($db, $pilotId)) {
+            sendErrorResponse('Simulatorzeit kann nicht eingetragen werden: Pilot ist deaktiviert.', 'PILOT_DISABLED', 400);
+        }
+    }
+    $stmt->close();
+    
+    try {
+        // Add the duration in UTC, so daylight saving changes do not affect it
+        $startUTC = toUTC($startDate);
+        $end = new DateTime($startUTC, new DateTimeZone('UTC'));
+        $end->modify("+$duration minutes");
+        $endUTC = $end->format('Y-m-d H:i:s');
+        
+        // All pilots or none
+        $db->exec('BEGIN IMMEDIATE TRANSACTION');
+        
+        $droneId = getSimulatorDroneId($db);
+        $insert = $db->prepare('INSERT INTO flights (pilot_id, flight_date, flight_end_date, drone_id, battery_number) VALUES (:pilot_id, :flight_date, :flight_end_date, :drone_id, 0)');
+        $updatePilot = $db->prepare('UPDATE pilots SET last_flight = :flight_date WHERE id = :pilot_id AND (last_flight IS NULL OR last_flight < :flight_date)');
+        
+        $flightIds = [];
+        foreach ($pilotIds as $pilotId) {
+            $insert->bindValue(':pilot_id', $pilotId, SQLITE3_INTEGER);
+            $insert->bindValue(':flight_date', $startUTC, SQLITE3_TEXT);
+            $insert->bindValue(':flight_end_date', $endUTC, SQLITE3_TEXT);
+            $insert->bindValue(':drone_id', $droneId, SQLITE3_INTEGER);
+            $insert->execute();
+            $flightIds[] = $db->lastInsertRowID();
+            
+            $updatePilot->bindValue(':flight_date', $startUTC, SQLITE3_TEXT);
+            $updatePilot->bindValue(':pilot_id', $pilotId, SQLITE3_INTEGER);
+            $updatePilot->execute();
+        }
+        
+        $count = count($pilotIds);
+        $message = "Simulatorzeit für $count " . ($count === 1 ? 'Pilot' : 'Piloten') . ' gespeichert';
+        $response = ['success' => true, 'message' => $message, 'data' => ['flight_ids' => $flightIds]];
+        logRequest($db, $requestId, 'create_sim', $response);
+        
+        $db->exec('COMMIT');
+    } catch (Exception $e) {
+        try {
+            $db->exec('ROLLBACK');
+        } catch (Exception $rollbackException) {
+            // No active transaction
+        }
+        logError("Simulator session create error: " . $e->getMessage(), [
+            'pilot_ids' => $pilotIds,
+            'sim_start_date' => $startDate,
+            'file' => $e->getFile(),
+            'line' => $e->getLine()
+        ]);
+        sendErrorResponse('Fehler beim Speichern der Simulatorzeit.', 'DATABASE_ERROR', 500);
+    }
+    
+    sendSuccessResponse(['flight_ids' => $flightIds], $message);
 }
 
 /**

@@ -135,7 +135,7 @@ if (!$flights) {
                             <td><?= htmlspecialchars($flight['longitude'] ?? ''); ?></td>
                             <td><?= htmlspecialchars($flight['description'] ?? 'Keine Beschreibung'); ?></td>
                             <td><?= htmlspecialchars($flight['drone_name']); ?></td>
-                            <td><?= htmlspecialchars($flight['battery_number'] ?? 'N/A'); ?></td>
+                            <td><?= htmlspecialchars($flight['battery_number'] === 0 ? '–' : ($flight['battery_number'] ?? 'N/A')); ?></td>
                             <td>
                                 <?php if ($flight['latitude'] && $flight['longitude']): ?>
                                     <a href="https://www.google.com/maps?q=<?= $flight['latitude']; ?>,<?= $flight['longitude']; ?>" target="_blank">
@@ -181,7 +181,7 @@ if (!$flights) {
                         <input type="datetime-local" id="edit_flight_end_date" name="flight_end_date" required>
                     </div>
                     
-                    <div class="form-group">
+                    <div class="form-group" id="edit_battery_group">
                         <label for="edit_battery_number">Batterienummer</label>
                         <input type="number" id="edit_battery_number" name="battery_number" min="1" required>
                     </div>

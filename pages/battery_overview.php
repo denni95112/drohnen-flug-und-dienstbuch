@@ -33,7 +33,7 @@ $stmt = $db->prepare("
         f.battery_number,
         COUNT(f.id) AS usage_count
     FROM flights f
-    WHERE f.battery_number IS NOT NULL
+    WHERE f.battery_number > 0
     GROUP BY f.drone_id, f.battery_number
 ");
 $battery_result = $stmt->execute();
@@ -47,13 +47,21 @@ while ($row = $battery_result->fetchArray(SQLITE3_ASSOC)) {
     }
 }
 
+// Shared simulator sessions (battery_number 0) have one row per pilot, count them only once
 $stmt = $db->prepare("
     SELECT 
         f.drone_id,
         SUM(
             CAST((julianday(f.flight_end_date) - julianday(f.flight_date)) * 24 * 60 * 60 AS INTEGER)
         ) AS total_seconds
-    FROM flights f
+    FROM (
+        SELECT DISTINCT
+            drone_id,
+            flight_date,
+            flight_end_date,
+            CASE WHEN battery_number = 0 THEN 0 ELSE id END AS session_id
+        FROM flights
+    ) f
     WHERE f.flight_end_date IS NOT NULL
     GROUP BY f.drone_id
 ");
