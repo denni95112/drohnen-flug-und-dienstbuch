@@ -22,12 +22,12 @@ if (!is_dir($dbDir)) {
         $error = "FEHLER: Das Verzeichnis für die Datenbank konnte nicht erstellt werden.\n\n";
         $error .= "Pfad: " . htmlspecialchars($dbDir) . "\n\n";
         $error .= "LÖSUNG:\n";
-        $error .= "1. Erstellen Sie das Verzeichnis manuell:\n";
+        $error .= "1. Lege das Verzeichnis von Hand an:\n";
         $error .= "   sudo mkdir -p " . htmlspecialchars($dbDir) . "\n\n";
-        $error .= "2. Setzen Sie die Berechtigungen:\n";
+        $error .= "2. Setze die Berechtigungen:\n";
         $error .= "   sudo chown -R www-data:www-data " . htmlspecialchars($dbDir) . "\n";
         $error .= "   sudo chmod -R 755 " . htmlspecialchars($dbDir) . "\n\n";
-        $error .= "Hinweis: Ersetzen Sie 'www-data' durch den Benutzer Ihres Webservers\n";
+        $error .= "Hinweis: Ersetze 'www-data' durch den Benutzer deines Webservers\n";
         $error .= "(z.B. 'apache', 'nginx', 'httpd' oder 'www-data').\n";
         die("<pre>" . $error . "</pre>");
     }
@@ -38,10 +38,10 @@ if (!is_writable($dbDir)) {
     $error = "FEHLER: Das Verzeichnis für die Datenbank ist nicht beschreibbar.\n\n";
     $error .= "Pfad: " . htmlspecialchars($dbDir) . "\n\n";
     $error .= "LÖSUNG:\n";
-    $error .= "Setzen Sie Schreibrechte für das Verzeichnis:\n";
+    $error .= "Setze Schreibrechte für das Verzeichnis:\n";
     $error .= "   sudo chown -R www-data:www-data " . htmlspecialchars($dbDir) . "\n";
     $error .= "   sudo chmod -R 755 " . htmlspecialchars($dbDir) . "\n\n";
-    $error .= "Hinweis: Ersetzen Sie 'www-data' durch den Benutzer Ihres Webservers.\n";
+    $error .= "Hinweis: Ersetze 'www-data' durch den Benutzer deines Webservers.\n";
     die("<pre>" . $error . "</pre>");
 }
 
@@ -56,15 +56,15 @@ try {
     $error .= "2. Das Verzeichnis existiert nicht\n";
     $error .= "3. Der Webserver-Benutzer hat keine Schreibrechte\n\n";
     $error .= "LÖSUNG:\n";
-    $error .= "1. Stellen Sie sicher, dass das Verzeichnis existiert:\n";
+    $error .= "1. Prüfe, ob das Verzeichnis existiert:\n";
     $error .= "   sudo mkdir -p " . htmlspecialchars($dbDir) . "\n\n";
-    $error .= "2. Setzen Sie die Berechtigungen:\n";
+    $error .= "2. Setze die Berechtigungen:\n";
     $error .= "   sudo chown -R www-data:www-data " . htmlspecialchars($dbDir) . "\n";
     $error .= "   sudo chmod -R 755 " . htmlspecialchars($dbDir) . "\n\n";
-    $error .= "3. Falls die Datei bereits existiert, prüfen Sie deren Berechtigungen:\n";
+    $error .= "3. Falls die Datei bereits existiert, prüfe ihre Berechtigungen:\n";
     $error .= "   sudo chown www-data:www-data " . htmlspecialchars($dbPath) . "\n";
     $error .= "   sudo chmod 644 " . htmlspecialchars($dbPath) . "\n\n";
-    $error .= "Hinweis: Ersetzen Sie 'www-data' durch den Benutzer Ihres Webservers\n";
+    $error .= "Hinweis: Ersetze 'www-data' durch den Benutzer deines Webservers\n";
     $error .= "(z.B. 'apache', 'nginx', 'httpd' oder 'www-data').\n\n";
     $error .= "Original-Fehlermeldung: " . htmlspecialchars($e->getMessage()) . "\n";
     die("<pre>" . $error . "</pre>");
@@ -253,9 +253,7 @@ foreach ($migrationFiles as $migrationFile) {
 require_once __DIR__ . '/../includes/version.php';
 sendInstallTrackingWebhook(GITHUB_REPO_NAME, (string) APP_VERSION);
 
-echo "Database setup completed successfully! Redirecting...";
-
 $redirect = isset($_GET['from_admin']) ? '../pages/admin.php?success=db_neu_erstellt' : '../index.php';
-header("Refresh: 2; url=" . $redirect);
+header('Location: ' . $redirect);
 exit;
 ?>

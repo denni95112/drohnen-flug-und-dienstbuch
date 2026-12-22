@@ -408,6 +408,7 @@ class Updater {
             ]);
             
             // Rollback on error
+            $rolledBack = false;
             if ($appBackupPath) {
                 try {
                     $this->log('Attempting rollback', 'INFO', ['backup_path' => $appBackupPath]);
@@ -418,6 +419,7 @@ class Updater {
                     }
                     $this->restoreFromBackup($appBackupPath);
                     $this->restoreFromBackup($backupPath);
+                    $rolledBack = true;
                     $this->log('Rollback successful', 'INFO');
                 } catch (Exception $rollbackError) {
                     $this->log('Rollback failed', 'ERROR', [
@@ -441,6 +443,7 @@ class Updater {
                 'files_updated' => 0,
                 'files_removed' => 0,
                 'backup_path' => $backupPath,
+                'rolled_back' => $rolledBack,
                 'error' => $e->getMessage()
             ];
         }

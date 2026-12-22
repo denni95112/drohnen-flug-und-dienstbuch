@@ -195,7 +195,7 @@ function handleDeletePilot($db, $pilotId) {
     verifyApiCsrf();
     
     if ($pilotId <= 0) {
-        sendErrorResponse('Invalid pilot ID', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte wähle einen Piloten aus.', 'VALIDATION_ERROR', 400);
     }
     
     try {
@@ -232,7 +232,7 @@ function handleUpdatePilot($db, $pilotId) {
     $data = getJsonRequest();
     
     if ($pilotId <= 0) {
-        sendErrorResponse('Invalid pilot ID', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte wähle einen Piloten aus.', 'VALIDATION_ERROR', 400);
     }
     
     $name = trim($data['name'] ?? '');
@@ -354,7 +354,7 @@ function handleUpdatePilotMinutes($db, $pilotId) {
     $data = getJsonRequest();
     
     if ($pilotId <= 0) {
-        sendErrorResponse('Invalid pilot ID', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte wähle einen Piloten aus.', 'VALIDATION_ERROR', 400);
     }
     
     $minutes = max(1, intval($data['minutes_of_flights_needed'] ?? 0));

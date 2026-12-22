@@ -27,7 +27,7 @@ function verify_csrf() {
         $token = $_POST['csrf_token'] ?? '';
         if (!isset($_SESSION['csrf_token']) || !hash_equals($_SESSION['csrf_token'], $token)) {
             http_response_code(403);
-            die('CSRF token validation failed');
+            die('Die Seite ist nicht mehr aktuell. Lade sie neu und versuche es noch einmal.');
         }
     }
 }

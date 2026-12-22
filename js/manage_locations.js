@@ -1,468 +1,212 @@
-// Manage Locations JavaScript with API integration
+// Flight locations: list, create, edit (admin), delete, attached file
 
-// Get CSRF token
-function getCsrfToken() {
-    const csrfInput = document.querySelector('input[name="csrf_token"]');
-    return csrfInput ? csrfInput.value : '';
-}
+const MAX_FILE_SIZE = 10 * 1024 * 1024; // Same limit as in api/locations.php
+let locationsData = [];
 
-// Generate unique request ID
-function generateRequestId() {
-    return Date.now().toString(36) + Math.random().toString(36).substring(2);
-}
-
-// Show message
-function showMessage(message, type = 'success') {
-    const container = document.getElementById(type === 'success' ? 'message-container' : 'error-container');
-    if (container) {
-        container.innerHTML = `<p class="${type}">${escapeHtml(message)}</p>`;
-        setTimeout(() => {
-            container.innerHTML = '';
-        }, 5000);
-    }
-}
-
-// Escape HTML
-function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
-}
-
-// Format date for display
-function formatDate(dateString) {
-    if (!dateString) return '';
-    const date = new Date(dateString);
-    return date.toLocaleString('de-DE');
-}
-
-// Fetch locations from API
-async function fetchLocations(filterTraining = false) {
-    const tbody = document.getElementById('locations-tbody');
-    const loading = document.getElementById('loading-indicator');
+function locationRowHtml(location) {
+    const name = escapeHtml(location.location_name);
+    const position = `${Number(location.latitude)}, ${Number(location.longitude)}`;
+    const file = location.file_path
+        ? `<a class="btn btn-small" href="${window.basePath || ''}pages/manage_locations.php?download_file=true&location_id=${location.id}" aria-label="Datei herunterladen: ${name}">${icon('download')}Datei herunterladen</a>`
+        : `<form class="upload-file-form" data-location-id="${location.id}">
+                <label class="btn btn-small file-button">${icon('upload')}<span>Datei hochladen</span>
+                    <input type="file" name="location_file" accept=".pdf,.jpg,.jpeg,.png,.gif,.doc,.docx" aria-label="Datei hochladen: ${name}">
+                </label>
+            </form>`;
     
-    if (loading) loading.style.display = 'block';
+    return `
+        <div class="row record" data-location-id="${location.id}">
+            <div>
+                <strong>${name}</strong> ${location.training ? '<span class="state">Übung</span>' : '<span class="state state-air">Einsatz</span>'}
+                ${location.description ? `<p>${escapeHtml(location.description)}</p>` : ''}
+                <p class="sub">${formatDateTime(location.created_at)}, Position ${position}, ID ${location.id}</p>
+            </div>
+            <div class="actions">
+                <a class="btn btn-small" href="https://www.google.com/maps?q=${encodeURIComponent(position)}" target="_blank" rel="noopener noreferrer" aria-label="Auf der Karte zeigen: ${name}">${icon('map')}Karte</a>
+                ${file}
+                ${window.isAdmin ? `<button type="button" class="btn btn-small edit-location-btn" data-key="edit-${location.id}" data-location-id="${location.id}" aria-label="Bearbeiten: ${name}">Bearbeiten</button>` : ''}
+                <button type="button" class="btn btn-small btn-danger delete-location-btn" data-location-id="${location.id}" aria-label="Löschen: ${name}">Löschen</button>
+            </div>
+        </div>`;
+}
+
+function renderLocations() {
+    const missions = locationsData.filter(location => !location.training);
+    const visible = document.getElementById('filter_training').checked ? missions : locationsData;
+    const trainings = locationsData.length - missions.length;
+    document.getElementById('location-summary').textContent = locationsData.length
+        ? `${missions.length} ${missions.length === 1 ? 'Einsatz' : 'Einsätze'}, ${trainings} ${trainings === 1 ? 'Übung' : 'Übungen'}`
+        : 'Noch keine Standorte angelegt';
     
+    const list = document.getElementById('locations-list');
+    list.hidden = false;
+    list.innerHTML = visible.map(locationRowHtml).join('') || `<p class="empty">${locationsData.length
+        ? 'Bisher gibt es nur Standorte von Übungen.'
+        : 'Lege vor dem Flug einen Standort an. Beim Start stehen die Standorte der letzten 7 Tage zur Auswahl.'}</p>`;
+}
+
+async function fetchLocations() {
     try {
-        const basePath = window.basePath || '';
-        const response = await fetch(`${basePath}api/locations.php?action=list`);
-        const data = await response.json();
-        
-        if (data.success && tbody) {
-            tbody.innerHTML = '';
-            
-            let locations = data.data.locations;
-            
-            // Apply filter if needed
-            if (filterTraining) {
-                locations = locations.filter(loc => !loc.training);
-            }
-            
-            if (locations.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="10">Keine Standorte gefunden</td></tr>';
-            } else {
-                locations.forEach(location => {
-                    const row = document.createElement('tr');
-                    if (!location.training) {
-                        row.className = 'training-false';
-                    }
-                    
-                    row.innerHTML = `
-                        <td data-label="ID">${escapeHtml(location.id)}</td>
-                        <td data-label="Standortname">${escapeHtml(location.location_name)}</td>
-                        <td data-label="Breitengrad">${escapeHtml(location.latitude)}</td>
-                        <td data-label="Längengrad">${escapeHtml(location.longitude)}</td>
-                        <td data-label="Beschreibung">${escapeHtml(location.description || '')}</td>
-                        <td data-label="Erstellt am">${formatDate(location.created_at)}</td>
-                        <td data-label="Einsatz">${location.training ? 'Nein' : 'Ja'}</td>
-                        <td data-label="Datei hochladen">
-                            ${!location.file_path ? `
-                                <form class="upload-file-form" data-location-id="${location.id}" enctype="multipart/form-data">
-                                    <input type="file" name="location_file" accept=".pdf,.jpg,.jpeg,.png,.gif,.doc,.docx" required>
-                                    <br><br>
-                                    <button type="submit" class="button-full">Hochladen</button>
-                                </form>
-                            ` : '<p>Datei bereits hochgeladen</p>'}
-                        </td>
-                        <td data-label="Datei herunterladen">
-                            ${location.file_path ? `
-                                <a href="${window.basePath || ''}pages/manage_locations.php?download_file=true&location_id=${location.id}">
-                                    <button type="button" class="button-full">Herunterladen</button>
-                                </a>
-                            ` : '<button type="button" disabled>Keine Datei</button>'}
-                        </td>
-                        <td data-label="Aktionen">
-                            <div class="admin-actions">
-                                ${window.isAdmin ? `
-                                    <button type="button" class="btn-edit edit-location-btn" data-location-id="${location.id}">
-                                        Bearbeiten
-                                    </button>
-                                ` : ''}
-                                <button type="button" class="btn-delete delete-location-btn" data-location-id="${location.id}">
-                                    Löschen
-                                </button>
-                            </div>
-                        </td>
-                    `;
-                    
-                    tbody.appendChild(row);
-                    
-                    // Attach edit button listener if admin (using closure to preserve location data)
-                    if (window.isAdmin) {
-                        const editBtn = row.querySelector('.edit-location-btn');
-                        if (editBtn) {
-                            editBtn.addEventListener('click', function() {
-                                openEditLocationModal(location);
-                            });
-                        }
-                    }
-                });
-                
-                // Attach event listeners
-                attachEventListeners();
-            }
-        } else {
-            showMessage(data.error || 'Fehler beim Laden der Standorte', 'error');
-        }
+        locationsData = (await apiRequest('locations.php?action=list')).locations;
+        renderLocations();
     } catch (error) {
-        console.error('Error fetching locations:', error);
-        showMessage('Fehler beim Laden der Standorte: ' + error.message, 'error');
-    } finally {
-        if (loading) loading.style.display = 'none';
+        document.getElementById('location-summary').textContent = 'Standorte nicht geladen';
+        showMessage(error.message, 'error');
     }
 }
 
-// Add location
-async function addLocation(locationData) {
-    const requestId = generateRequestId();
+// Accepts the German decimal comma too; parseFloat("52,16") would silently return 52
+function readCoordinate(id, limit) {
+    const text = document.getElementById(id).value.trim().replace(',', '.');
+    const value = Number(text);
+    return text !== '' && Math.abs(value) <= limit ? value : null;
+}
+
+async function addLocation() {
+    const name = document.getElementById('location_name').value.trim();
+    const latitude = readCoordinate('latitude', 90);
+    const longitude = readCoordinate('longitude', 180);
+    if (!name) throw new Error('Bitte gib einen Namen für den Standort ein.');
+    if (latitude === null) throw new Error('Der Breitengrad muss eine Zahl zwischen -90 und 90 sein, zum Beispiel 52.1621.');
+    if (longitude === null) throw new Error('Der Längengrad muss eine Zahl zwischen -180 und 180 sein, zum Beispiel 10.5312.');
     
+    await apiRequest('locations.php?action=create', 'POST', {
+        location_name: name,
+        latitude,
+        longitude,
+        description: document.getElementById('description').value.trim() || null,
+        training: document.getElementById('training').checked,
+        request_id: generateRequestId()
+    });
+}
+
+async function updateLocation() {
+    const name = document.getElementById('edit_location_name').value.trim();
+    if (!name) throw new Error('Bitte gib einen Namen für den Standort ein.');
+    
+    await apiRequest('locations.php?action=update', 'POST', {
+        id: parseInt(document.getElementById('edit_location_id').value),
+        location_name: name,
+        description: document.getElementById('edit_location_description').value.trim() || null,
+        training: document.getElementById('edit_location_training').checked,
+        created_at: document.getElementById('edit_location_created_at').value
+    });
+}
+
+function openEditLocationDialog(location) {
+    document.getElementById('edit_location_id').value = location.id;
+    document.getElementById('edit_location_name').value = location.location_name || '';
+    document.getElementById('edit_location_description').value = location.description || '';
+    // "2026-12-21 14:41:00" to "2026-12-21T14:41"
+    document.getElementById('edit_location_created_at').value = (location.created_at || '').replace(' ', 'T').substring(0, 16);
+    document.getElementById('edit_location_training').checked = location.training;
+    document.getElementById('edit_location_latitude').value = location.latitude;
+    document.getElementById('edit_location_longitude').value = location.longitude;
+    openDialog('editLocationModal');
+}
+
+async function deleteLocation(location) {
+    if (!confirm(`Standort „${location.location_name}“ wirklich löschen?`)) return;
     try {
-        const basePath = window.basePath || '';
-        const response = await fetch(`${basePath}api/locations.php?action=create`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-                location_name: locationData.name,
-                latitude: parseFloat(locationData.latitude),
-                longitude: parseFloat(locationData.longitude),
-                description: locationData.description || null,
-                training: locationData.training,
-                request_id: requestId,
-                csrf_token: getCsrfToken()
-            })
-        });
-        
-        const data = await response.json();
-        
-        if (data.success) {
-            showMessage('Standort erfolgreich hinzugefügt', 'success');
-            document.getElementById('add-location-form').reset();
-            await fetchLocations();
-        } else {
-            showMessage(data.error || 'Fehler beim Hinzufügen des Standorts', 'error');
-        }
+        await apiRequest(`locations.php?id=${location.id}`, 'DELETE', {});
+        showMessage('Standort gelöscht');
+        await fetchLocations();
     } catch (error) {
-        console.error('Error adding location:', error);
-        showMessage('Fehler beim Hinzufügen des Standorts: ' + error.message, 'error');
+        showMessage(error.message, 'error');
     }
 }
 
-// Upload file
-async function uploadFile(locationId, fileInput) {
-    const file = fileInput.files[0];
-    if (!file) {
-        showMessage('Bitte wählen Sie eine Datei aus', 'error');
+async function uploadFile(location, input) {
+    const file = input.files[0];
+    if (!file) return;
+    if (file.size > MAX_FILE_SIZE) {
+        input.value = '';
+        showMessage('Die Datei ist zu groß. Erlaubt sind höchstens 10 MB.', 'error');
+        return;
+    }
+    // An uploaded file cannot be replaced later
+    if (!confirm(`„${file.name}“ bei „${location.location_name}“ hochladen? Die Datei lässt sich danach nicht mehr ersetzen.`)) {
+        input.value = '';
         return;
     }
     
     const formData = new FormData();
     formData.append('location_file', file);
-    formData.append('location_id', locationId);
-    formData.append('csrf_token', getCsrfToken());
-    
-    const submitBtn = fileInput.closest('form').querySelector('button[type="submit"]');
-    const originalText = submitBtn.textContent;
-    submitBtn.disabled = true;
-    submitBtn.textContent = 'Wird hochgeladen...';
-    
+    formData.append('location_id', location.id);
+    const label = input.closest('label').querySelector('span');
+    label.textContent = 'Wird hochgeladen…';
+    input.disabled = true;
     try {
-        const basePath = window.basePath || '';
-        const response = await fetch(`${basePath}api/locations.php?action=upload`, {
-            method: 'POST',
-            body: formData
-        });
-        
-        const data = await response.json();
-        
-        if (data.success) {
-            showMessage('Datei erfolgreich hochgeladen und verschlüsselt', 'success');
-            await fetchLocations();
-        } else {
-            showMessage(data.error || 'Fehler beim Hochladen der Datei', 'error');
-        }
+        await apiRequest('locations.php?action=upload', 'POST', formData);
+        showMessage('Datei hochgeladen und verschlüsselt');
+        await fetchLocations();
     } catch (error) {
-        console.error('Error uploading file:', error);
-        showMessage('Fehler beim Hochladen der Datei: ' + error.message, 'error');
-    } finally {
-        submitBtn.disabled = false;
-        submitBtn.textContent = originalText;
+        showMessage(error.message, 'error');
+        label.textContent = 'Datei hochladen';
+        input.disabled = false;
+        input.value = '';
     }
 }
 
-// Delete location
-async function deleteLocation(locationId) {
-    if (!confirm('Standort wirklich löschen?')) {
+// ---- Position from the device ----
+function showPositionStatus(message, isError = false) {
+    const status = document.getElementById('set-location-status');
+    status.textContent = message;
+    status.className = isError ? 'note note-stop' : 'hint';
+    status.hidden = message === '';
+}
+
+function setLocation() {
+    if (!window.isSecureContext || !navigator.geolocation) {
+        showPositionStatus('Dieser Browser gibt die Position nur über HTTPS frei. Trage die Koordinaten von Hand ein.', true);
         return;
     }
+    const button = document.getElementById('set-location-btn');
+    const label = document.getElementById('set-location-text');
+    const idleText = label.textContent;
+    const done = () => {
+        button.disabled = false;
+        label.textContent = idleText;
+    };
+    button.disabled = true;
+    label.textContent = 'Position wird gesucht…';
+    showPositionStatus('Das kann bis zu 30 Sekunden dauern.');
     
-    try {
-        const basePath = window.basePath || '';
-        const response = await fetch(`${basePath}api/locations.php?id=${locationId}`, {
-            method: 'DELETE',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-                csrf_token: getCsrfToken()
-            })
-        });
-        
-        const data = await response.json();
-        
-        if (data.success) {
-            showMessage('Standort erfolgreich gelöscht', 'success');
-            await fetchLocations();
-        } else {
-            showMessage(data.error || 'Fehler beim Löschen des Standorts', 'error');
-        }
-    } catch (error) {
-        console.error('Error deleting location:', error);
-        showMessage('Fehler beim Löschen des Standorts: ' + error.message, 'error');
-    }
+    navigator.geolocation.getCurrentPosition(position => {
+        document.getElementById('latitude').value = position.coords.latitude;
+        document.getElementById('longitude').value = position.coords.longitude;
+        showPositionStatus(`Position übernommen, Genauigkeit etwa ${Math.round(position.coords.accuracy)} m.`);
+        done();
+    }, error => {
+        showPositionStatus({
+            1: 'Der Zugriff auf die Position ist nicht erlaubt. Gib ihn in den Browser-Einstellungen frei oder trage die Koordinaten von Hand ein.',
+            3: 'Die Position wurde nicht rechtzeitig gefunden. Versuche es im Freien noch einmal oder trage die Koordinaten von Hand ein.'
+        }[error.code] || 'Das Gerät kann die Position gerade nicht bestimmen. Schalte die Ortung ein oder trage die Koordinaten von Hand ein.', true);
+        done();
+    }, { enableHighAccuracy: true, timeout: 30000 });
 }
 
-// Format date for datetime-local input (Y-m-d\TH:i)
-// Input is in local time format 'Y-m-d H:i:s' from API
-function formatDateForInput(dateString) {
-    if (!dateString) return '';
-    // Convert from 'Y-m-d H:i:s' (local time) to 'Y-m-d\TH:i' format for datetime-local input
-    // The API already returns dates in local time, so we just need to change the format
-    const date = new Date(dateString.replace(' ', 'T'));
-    if (isNaN(date.getTime())) {
-        // Fallback: try to parse as-is
-        const parts = dateString.split(' ');
-        if (parts.length >= 2) {
-            return parts[0] + 'T' + parts[1].substring(0, 5);
-        }
-        return '';
-    }
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    const hours = String(date.getHours()).padStart(2, '0');
-    const minutes = String(date.getMinutes()).padStart(2, '0');
-    return `${year}-${month}-${day}T${hours}:${minutes}`;
-}
-
-// Open edit location modal
-function openEditLocationModal(location) {
-    if (!window.isAdmin) return;
-    
-    const modal = document.getElementById('editLocationModal');
-    if (!modal) return;
-    
-    // Populate form fields
-    document.getElementById('edit_location_id').value = location.id;
-    document.getElementById('edit_location_name').value = location.location_name || '';
-    document.getElementById('edit_location_description').value = location.description || '';
-    document.getElementById('edit_location_created_at').value = formatDateForInput(location.created_at);
-    document.getElementById('edit_location_training').checked = location.training;
-    document.getElementById('edit_location_latitude').value = location.latitude || '';
-    document.getElementById('edit_location_longitude').value = location.longitude || '';
-    
-    modal.style.display = 'block';
-}
-
-// Close edit location modal
-function closeEditLocationModal() {
-    const modal = document.getElementById('editLocationModal');
-    if (modal) {
-        modal.style.display = 'none';
-    }
-}
-
-// Update location
-async function updateLocation(locationData) {
-    try {
-        const basePath = window.basePath || '';
-        const response = await fetch(`${basePath}api/locations.php?action=update`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-                id: parseInt(locationData.id),
-                location_name: locationData.name,
-                description: locationData.description || null,
-                training: locationData.training,
-                created_at: locationData.created_at,
-                csrf_token: getCsrfToken()
-            })
-        });
-        
-        const data = await response.json();
-        
-        if (data.success) {
-            showMessage('Standort erfolgreich aktualisiert', 'success');
-            closeEditLocationModal();
-            await fetchLocations();
-        } else {
-            showMessage(data.error || 'Fehler beim Aktualisieren des Standorts', 'error');
-        }
-    } catch (error) {
-        console.error('Error updating location:', error);
-        showMessage('Fehler beim Aktualisieren des Standorts: ' + error.message, 'error');
-    }
-}
-
-// Attach event listeners
-function attachEventListeners() {
-    // Delete buttons
-    document.querySelectorAll('.delete-location-btn').forEach(btn => {
-        btn.addEventListener('click', function() {
-            const locationId = this.getAttribute('data-location-id');
-            deleteLocation(locationId);
-        });
-    });
-    
-    
-    // File upload forms
-    document.querySelectorAll('.upload-file-form').forEach(form => {
-        form.addEventListener('submit', function(e) {
-            e.preventDefault();
-            const locationId = this.getAttribute('data-location-id');
-            const fileInput = this.querySelector('input[type="file"]');
-            uploadFile(locationId, fileInput);
-        });
-    });
-}
-
-// Set location from GPS
-function setLocation() {
-    const spinner = document.getElementById('location-spinner');
-    const buttonText = document.getElementById('set-location-text');
-    const setLocationBtn = document.getElementById('set-location-btn');
-    
-    const originalText = buttonText ? buttonText.textContent : 'Position automatisch setzen';
-    
-    if (spinner) spinner.style.display = 'inline-block';
-    if (buttonText) buttonText.textContent = 'GPS wird gesucht...';
-    if (setLocationBtn) setLocationBtn.disabled = true;
-    
-    if (navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(function(position) {
-            document.getElementById('latitude').value = position.coords.latitude;
-            document.getElementById('longitude').value = position.coords.longitude;
-            
-            if (spinner) spinner.style.display = 'none';
-            if (buttonText) buttonText.textContent = originalText;
-            if (setLocationBtn) setLocationBtn.disabled = false;
-        }, function(error) {
-            alert('Fehler beim Abrufen der GPS-Daten: ' + error.message);
-            
-            if (spinner) spinner.style.display = 'none';
-            if (buttonText) buttonText.textContent = originalText;
-            if (setLocationBtn) setLocationBtn.disabled = false;
-        });
-    } else {
-        alert('Geolocation wird von diesem Browser nicht unterstützt.');
-        
-        if (spinner) spinner.style.display = 'none';
-        if (buttonText) buttonText.textContent = originalText;
-        if (setLocationBtn) setLocationBtn.disabled = false;
-    }
-}
-
-// Initialize
 document.addEventListener('DOMContentLoaded', function() {
-    // Load locations
     fetchLocations();
     
-    // Add location form
-    const addForm = document.getElementById('add-location-form');
-    if (addForm) {
-        addForm.addEventListener('submit', function(e) {
-            e.preventDefault();
-            const name = document.getElementById('location_name').value.trim();
-            const latitude = document.getElementById('latitude').value;
-            const longitude = document.getElementById('longitude').value;
-            const description = document.getElementById('description').value.trim();
-            const trainingCheckbox = document.getElementById('training');
-            const training = trainingCheckbox ? trainingCheckbox.checked : true;
-            
-            if (!name || !latitude || !longitude) {
-                showMessage('Bitte füllen Sie alle erforderlichen Felder aus.', 'error');
-                return;
-            }
-            
-            addLocation({ name, latitude, longitude, description, training });
-        });
-    }
+    document.getElementById('filter_training').addEventListener('change', renderLocations);
     
-    // GPS button
-    const setLocationBtn = document.getElementById('set-location-btn');
-    if (setLocationBtn) {
-        setLocationBtn.addEventListener('click', setLocation);
-    }
+    const list = document.getElementById('locations-list');
+    const findLocation = element => locationsData.find(l => String(l.id) === element.closest('.record').dataset.locationId);
+    list.addEventListener('click', event => {
+        const button = event.target.closest('button[data-location-id]');
+        const location = button && findLocation(button);
+        if (!location) return;
+        if (button.classList.contains('edit-location-btn')) openEditLocationDialog(location);
+        else deleteLocation(location);
+    });
+    list.addEventListener('change', event => {
+        if (event.target.name === 'location_file') uploadFile(findLocation(event.target), event.target);
+    });
     
-    // Filter checkbox
-    const filterCheckbox = document.getElementById('filter_training');
-    const applyFilterBtn = document.getElementById('apply-filter-btn');
-    if (applyFilterBtn) {
-        applyFilterBtn.addEventListener('click', function() {
-            const filterTraining = filterCheckbox ? filterCheckbox.checked : false;
-            fetchLocations(filterTraining);
-        });
-    }
-    
-    // Edit location form (admin only)
-    if (window.isAdmin) {
-        const editForm = document.getElementById('editLocationForm');
-        if (editForm) {
-            editForm.addEventListener('submit', function(e) {
-                e.preventDefault();
-                const locationId = document.getElementById('edit_location_id').value;
-                const name = document.getElementById('edit_location_name').value.trim();
-                const description = document.getElementById('edit_location_description').value.trim();
-                const createdAt = document.getElementById('edit_location_created_at').value;
-                const trainingCheckbox = document.getElementById('edit_location_training');
-                const training = trainingCheckbox ? trainingCheckbox.checked : true;
-                
-                if (!name || !createdAt) {
-                    showMessage('Bitte füllen Sie alle erforderlichen Felder aus.', 'error');
-                    return;
-                }
-                
-                updateLocation({ id: locationId, name, description, training, created_at: createdAt });
-            });
-        }
-        
-        // Close modal on close button click
-        const modalClose = document.querySelector('#editLocationModal .modal-close');
-        if (modalClose) {
-            modalClose.addEventListener('click', closeEditLocationModal);
-        }
-        
-        // Close modal on outside click
-        const editModal = document.getElementById('editLocationModal');
-        if (editModal) {
-            editModal.addEventListener('click', function(e) {
-                if (e.target === editModal) {
-                    closeEditLocationModal();
-                }
-            });
-        }
-    }
+    document.getElementById('set-location-btn').addEventListener('click', setLocation);
+    document.getElementById('add-location-form').addEventListener('reset', () => showPositionStatus(''));
+    handleDialogForm('add-location-form', addLocation, fetchLocations, 'Standort angelegt');
+    // Only admins get this dialog
+    handleDialogForm('editLocationForm', updateLocation, fetchLocations, 'Standort gespeichert');
 });

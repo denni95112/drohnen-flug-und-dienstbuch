@@ -16,7 +16,7 @@ $action = $_GET['action'] ?? $_POST['action'] ?? '';
 if ($method === 'GET' && $action !== 'list_tokens') {
     http_response_code(405);
     header('Content-Type: application/json');
-    echo json_encode(['success' => false, 'error' => 'Method not allowed']);
+    echo json_encode(['success' => false, 'error' => 'Diese Anfrage ist nicht erlaubt.']);
     exit();
 }
 
@@ -54,7 +54,7 @@ header('Content-Type: application/json; charset=utf-8');
 if ($action === 'list_tokens' && $method === 'GET') {
     if (!isAuthenticated() || !isAdmin()) {
         http_response_code(403);
-        echo json_encode(['success' => false, 'error' => 'Admin privileges required']);
+        echo json_encode(['success' => false, 'error' => 'Dafür musst du als Admin angemeldet sein.']);
         exit();
     }
     $tokens = listApiTokens();
@@ -65,13 +65,13 @@ if ($action === 'list_tokens' && $method === 'GET') {
 if ($action === 'create_token' && $method === 'POST') {
     if (!isAuthenticated() || !isAdmin()) {
         http_response_code(403);
-        echo json_encode(['success' => false, 'error' => 'Admin privileges required']);
+        echo json_encode(['success' => false, 'error' => 'Dafür musst du als Admin angemeldet sein.']);
         exit();
     }
     $token = $_POST['csrf_token'] ?? '';
     if (!isset($_SESSION['csrf_token']) || !hash_equals($_SESSION['csrf_token'], $token)) {
         http_response_code(403);
-        echo json_encode(['success' => false, 'error' => 'CSRF-Token-Validierung fehlgeschlagen. Bitte Seite neu laden.']);
+        echo json_encode(['success' => false, 'error' => 'Die Seite ist nicht mehr aktuell. Lade sie neu und versuche es noch einmal.']);
         exit();
     }
     $name = trim($_POST['token_name'] ?? '');
@@ -105,13 +105,13 @@ if ($action === 'create_token' && $method === 'POST') {
 if ($action === 'revoke_token' && $method === 'POST') {
     if (!isAuthenticated() || !isAdmin()) {
         http_response_code(403);
-        echo json_encode(['success' => false, 'error' => 'Admin privileges required']);
+        echo json_encode(['success' => false, 'error' => 'Dafür musst du als Admin angemeldet sein.']);
         exit();
     }
     $token = $_POST['csrf_token'] ?? '';
     if (!isset($_SESSION['csrf_token']) || !hash_equals($_SESSION['csrf_token'], $token)) {
         http_response_code(403);
-        echo json_encode(['success' => false, 'error' => 'CSRF-Token-Validierung fehlgeschlagen. Bitte Seite neu laden.']);
+        echo json_encode(['success' => false, 'error' => 'Die Seite ist nicht mehr aktuell. Lade sie neu und versuche es noch einmal.']);
         exit();
     }
     $id = isset($_POST['id']) ? (int) $_POST['id'] : 0;
@@ -135,12 +135,12 @@ if (isset($_POST['admin_logout'])) {
     $token = $_POST['csrf_token'] ?? '';
     if (!isset($_SESSION['csrf_token']) || !hash_equals($_SESSION['csrf_token'], $token)) {
         http_response_code(403);
-        echo json_encode(['success' => false, 'error' => 'CSRF-Token-Validierung fehlgeschlagen. Bitte Seite neu laden.']);
+        echo json_encode(['success' => false, 'error' => 'Die Seite ist nicht mehr aktuell. Lade sie neu und versuche es noch einmal.']);
         exit();
     }
     
     setAdminStatus(false);
-    echo json_encode(['success' => true, 'message' => 'Erfolgreich zu normalem Benutzer zurückgewechselt!']);
+    echo json_encode(['success' => true, 'message' => 'Der Admin-Modus ist beendet.']);
     exit();
 }
 
@@ -149,13 +149,13 @@ if (isset($_POST['admin_password'])) {
     $token = $_POST['csrf_token'] ?? '';
     if (!isset($_SESSION['csrf_token']) || !hash_equals($_SESSION['csrf_token'], $token)) {
         http_response_code(403);
-        echo json_encode(['success' => false, 'error' => 'CSRF-Token-Validierung fehlgeschlagen. Bitte Seite neu laden.']);
+        echo json_encode(['success' => false, 'error' => 'Die Seite ist nicht mehr aktuell. Lade sie neu und versuche es noch einmal.']);
         exit();
     }
     
     if (checkRateLimit('admin_login', 3, 1800)) {
         http_response_code(429);
-        echo json_encode(['success' => false, 'error' => 'Zu viele fehlgeschlagene Admin-Anmeldeversuche. Bitte versuchen Sie es später erneut.']);
+        echo json_encode(['success' => false, 'error' => 'Zu viele falsche Passwörter. Versuche es später noch einmal.']);
         exit();
     }
     
@@ -176,20 +176,20 @@ if (isset($_POST['admin_password'])) {
         
         echo json_encode([
             'success' => true, 
-            'message' => 'Erfolgreich als Admin angemeldet!'
+            'message' => 'Du bist als Admin angemeldet.'
         ]);
         exit();
     } else {
         recordFailedAttempt('admin_login');
         sleep(1);
         http_response_code(401);
-        echo json_encode(['success' => false, 'error' => 'Falsches Admin-Passwort!']);
+        echo json_encode(['success' => false, 'error' => 'Das Admin-Passwort ist falsch.']);
         exit();
     }
 }
 
 // If we get here, the request was invalid
 http_response_code(400);
-echo json_encode(['success' => false, 'error' => 'Invalid request']);
+echo json_encode(['success' => false, 'error' => 'Diese Anfrage ist ungültig.']);
 exit();
 

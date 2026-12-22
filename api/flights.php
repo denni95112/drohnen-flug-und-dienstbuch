@@ -58,7 +58,7 @@ function handleStartFlight($db) {
     
     // Validation
     if ($pilotId <= 0) {
-        sendErrorResponse('Invalid pilot ID', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte wähle einen Piloten aus.', 'VALIDATION_ERROR', 400);
     }
     
     $stmt = $db->prepare('SELECT id FROM pilots WHERE id = :pilot_id');
@@ -105,10 +105,10 @@ function handleStartFlight($db) {
     }
     
     if ($droneId <= 0) {
-        sendErrorResponse('Invalid drone ID', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte wähle eine Drohne aus.', 'VALIDATION_ERROR', 400);
     }
     if ($batteryNumber <= 0) {
-        sendErrorResponse('Bitte geben Sie eine gültige Batterienummer ein.', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte eine Akku-Nummer ab 1 angeben.', 'VALIDATION_ERROR', 400);
     }
     
     try {
@@ -178,7 +178,7 @@ function handleEndFlight($db) {
     checkDuplicateRequest($db, $requestId, 'end_flight');
     
     if ($flightId <= 0) {
-        sendErrorResponse('Invalid flight ID', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Flug nicht gefunden.', 'VALIDATION_ERROR', 400);
     }
     
     try {
@@ -258,7 +258,7 @@ function handleCreateFlight($db) {
     
     // Validation
     if ($pilotId <= 0) {
-        sendErrorResponse('Invalid pilot ID', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte wähle einen Piloten aus.', 'VALIDATION_ERROR', 400);
     }
     
     $stmt = $db->prepare('SELECT id FROM pilots WHERE id = :pilot_id');
@@ -299,26 +299,26 @@ function handleCreateFlight($db) {
             }
             
             if (!$hasValidLicense) {
-                sendErrorResponse('Flug kann nicht gestartet werden: Fernpilotenschein ungültig.', 'LICENSE_INVALID', 400);
+                sendErrorResponse('Flug kann nicht eingetragen werden: Fernpilotenschein ungültig.', 'LICENSE_INVALID', 400);
             }
         }
     }
     
     if (empty($flightDate) || empty($flightEndDate)) {
-        sendErrorResponse('Start- und Enddatum sind erforderlich.', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte Beginn und Ende angeben.', 'VALIDATION_ERROR', 400);
     }
     if ($droneId <= 0) {
-        sendErrorResponse('Invalid drone ID', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte wähle eine Drohne aus.', 'VALIDATION_ERROR', 400);
     }
     if ($batteryNumber <= 0) {
-        sendErrorResponse('Bitte geben Sie eine gültige Batterienummer ein.', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte eine Akku-Nummer ab 1 angeben.', 'VALIDATION_ERROR', 400);
     }
     
     // Validate dates
     $startTimestamp = strtotime($flightDate);
     $endTimestamp = strtotime($flightEndDate);
     if ($endTimestamp <= $startTimestamp) {
-        sendErrorResponse('Das Enddatum muss nach dem Startdatum liegen.', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Das Ende muss nach dem Beginn liegen.', 'VALIDATION_ERROR', 400);
     }
     
     try {
@@ -395,10 +395,10 @@ function handleCreateSimSession($db) {
     
     // Validation
     if ($startDate === false) {
-        sendErrorResponse('Bitte geben Sie eine gültige Startzeit ein.', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte einen gültigen Beginn angeben.', 'VALIDATION_ERROR', 400);
     }
     if ($duration === false) {
-        sendErrorResponse('Bitte geben Sie eine Dauer zwischen 1 und 1440 Minuten ein.', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte eine Dauer von 1 bis 1440 Minuten angeben.', 'VALIDATION_ERROR', 400);
     }
     if (empty($pilotIds)) {
         sendErrorResponse('Bitte mindestens einen Piloten auswählen.', 'VALIDATION_ERROR', 400);
@@ -476,7 +476,7 @@ function handleDeleteFlight($db, $flightId) {
     verifyApiCsrf();
     
     if ($flightId <= 0) {
-        sendErrorResponse('Invalid flight ID', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Flug nicht gefunden.', 'VALIDATION_ERROR', 400);
     }
     
     try {
@@ -516,15 +516,15 @@ function handleUpdateFlight($db) {
     $batteryNumber = isset($data['battery_number']) ? intval($data['battery_number']) : null;
     
     if ($flightId <= 0) {
-        sendErrorResponse('Invalid flight ID', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Flug nicht gefunden.', 'VALIDATION_ERROR', 400);
     }
     
     if ($flightEndDate === null && $batteryNumber === null) {
-        sendErrorResponse('Bitte geben Sie mindestens ein Feld zum Aktualisieren an.', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte mindestens eine Angabe ändern.', 'VALIDATION_ERROR', 400);
     }
     
     if ($batteryNumber !== null && $batteryNumber <= 0) {
-        sendErrorResponse('Bitte geben Sie eine gültige Batterienummer ein.', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte eine Akku-Nummer ab 1 angeben.', 'VALIDATION_ERROR', 400);
     }
     
     try {
@@ -548,7 +548,7 @@ function handleUpdateFlight($db) {
             $flightEndDateUTC = toUTC($flightEndDate);
             // The input has no seconds, so compare whole minutes
             if (substr($flightEndDateUTC, 0, 16) < substr($result['flight_date'], 0, 16)) {
-                sendErrorResponse('Das Enddatum muss nach dem Startdatum liegen.', 'VALIDATION_ERROR', 400);
+                sendErrorResponse('Das Ende muss nach dem Beginn liegen.', 'VALIDATION_ERROR', 400);
             }
             $flightEndDateUTC = max($flightEndDateUTC, $result['flight_date']);
             $updates[] = 'flight_end_date = :flight_end_date';
