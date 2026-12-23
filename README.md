@@ -77,6 +77,18 @@ Als Admin unter „Verwaltung“ das Update-Tool öffnen. Ablauf und manuelles U
 > [!WARNING]
 > **Update von Version 1.1.9 oder älter:** Vorher die Datenbank herunterladen und die Datei `updater/updater.php` auf dem Server durch die aus dem [neuen Release](https://github.com/denni95112/drohnen-flug-und-dienstbuch/releases/latest) ersetzen. Der Updater bis 1.1.8 löscht eine Datenbank im Programmordner (z. B. `db/drone-dashboard-database.sqlite`), der von 1.1.9 löscht Programmdateien, wenn das Release nicht vollständig entpackt wurde.
 
+### App nach einem Update nicht mehr erreichbar?
+
+Typisch sind die Meldung „View file not found“, eine leere Seite oder Fehler 500. Dann hat ein älterer Updater Programmdateien gelöscht. So läuft die App wieder:
+
+1. Das Update **nicht** noch einmal starten und auf dem Server nichts löschen.
+2. Beim [neuesten Release](https://github.com/denni95112/drohnen-flug-und-dienstbuch/releases/latest) unter „Assets“ „Source code (zip)“ herunterladen und entpacken.
+3. Den **Inhalt** des entpackten Ordners per FTP, SSH oder Dateimanager des Hosters in den Programmordner auf dem Server kopieren und vorhandene Dateien überschreiben. Auch die versteckte Datei `.htaccess` mitkopieren.
+4. `config/`, `uploads/`, `backups/`, `manifest.json` und die Datenbank auf dem Server behalten. Eigene Daten sind im ZIP nicht enthalten und werden dabei nicht überschrieben.
+5. App öffnen und als Admin das [Datenbank-Update](https://github.com/denni95112/drohnen-flug-und-dienstbuch/wiki/Datenbank-Update) ausführen, falls das Menü es anbietet.
+
+**Fehlt die Datenbank?** Der Pfad steht in `config/config.php` unter `database_path`. Die Datei (z. B. `db/drone-dashboard-database.sqlite`) aus der eigenen Sicherung oder dem Backup des Hosters dorthin zurückkopieren. Ist die App schon wieder erreichbar, geht das auch unter „Verwaltung“ mit „Datenbank hochladen“.
+
 ---
 
 ## 📖 Verwendung & Dokumentation
