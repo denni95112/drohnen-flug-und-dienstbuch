@@ -284,6 +284,9 @@ require_once __DIR__ . '/../includes/csrf.php';
                 <?php endforeach; ?>
             </select>
             <noscript><button type="submit" class="btn">Anzeigen</button></noscript>
+            <?php if ($events_array): ?>
+                <a class="btn" href="annual_report.php?year=<?= $selected_year ?>">Jahresbericht <?= $selected_year ?></a>
+            <?php endif; ?>
         </form>
 
         <section class="card year-summary" aria-label="Jahresübersicht <?= $selected_year ?>">
