@@ -1,0 +1,125 @@
+/* Annual report: screen view and A4 print view */
+.report-head { display: flex; align-items: center; gap: 16px; }
+.report-head img { width: 64px; height: 64px; object-fit: contain; flex: none; }
+.report-head > div { min-width: 0; overflow-wrap: anywhere; }
+.report-unit { font-weight: 600; }
+.report-controls.toolbar { gap: 10px 20px; }
+.report-controls .btn { margin-left: auto; }
+
+.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(175px, 100%), 1fr)); gap: 12px; }
+.figures .card { padding: 12px 16px; }
+.figures dt { color: var(--muted); font-size: 15px; }
+.figures dd.num { font-size: 26px; line-height: 1.25; }
+.figures + .hint { margin-top: 8px; }
+
+.report table th[scope="row"] { background: none; color: var(--ink); font-size: 16px; overflow-wrap: anywhere; }
+.report table tbody tr:last-child th { border-bottom: 0; }
+.report table .num { font-size: 18px; }
+.report table strong { font-weight: 600; overflow-wrap: anywhere; }
+.numbers :is(th, td):not(:first-child), .months :is(th, td):nth-child(n+3) { text-align: right; white-space: nowrap; }
+.report-pair { align-items: start; }
+.report-pair .numbers { table-layout: auto; }
+
+.months :is(th, td) { padding-block: 6px; }
+.months th:first-child { width: 1%; white-space: nowrap; overflow-wrap: normal; }
+.months td:nth-child(2) { width: 50%; }
+/* The number needs its own room beside the longest bar */
+.bar { display: flex; align-items: center; gap: 8px; padding-right: 36px; }
+.bar i { flex: none; height: 14px; min-width: 1px; border-radius: 0 4px 4px 0; background: var(--edge); }
+
+/* Number and duration line up as two columns */
+.hours { display: inline-block; min-width: 66px; margin-left: 6px; }
+.pilots tfoot td { border-top: 2px solid var(--line); border-bottom: 0; }
+.events :is(th, td):nth-child(3), .events :is(th, td):nth-child(4) { text-align: right; }
+.events td { vertical-align: top; }
+.events :is(th, td):not(.event-note) { white-space: nowrap; }
+.events .event-note { white-space: pre-line; overflow-wrap: anywhere; }
+.events :is(th, td)[data-note] { width: 55%; }
+.report-hints { max-width: 80ch; }
+.report-hints h2 { font-size: 17px; }
+.report-hints ul { margin-top: 6px; padding-left: 20px; }
+
+/* Too narrow for number and duration side by side, with and without the navigation at the side */
+@media screen and (min-width: 601px) and (max-width: 860px), screen and (min-width: 900px) and (max-width: 1100px) {
+    .pilots .hours { display: block; min-width: 0; margin: 0; }
+    .pilots :is(th, td) { padding-inline: 8px; }
+    .pilots :is(th, td):first-child { min-width: 9em; padding-left: 16px; }
+}
+@media (max-width: 600px) {
+    .report-controls .btn { width: 100%; }
+    .report-controls .check { width: 100%; }
+    .figures { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .figures .card { padding: 10px 12px; }
+    .report table:not(.cards) :is(th, td) { padding-inline: 6px; }
+    .report table:not(.cards) :is(th, td):first-child { padding-left: 15px; }
+    .report table:not(.cards) :is(th, td):last-child { padding-right: 15px; }
+    .report .list-head { padding-inline: 15px; }
+    .month-rest { display: none; }
+    .bar { gap: 5px; padding-right: 24px; }
+    .pilots tfoot tr { border-top: 2px solid var(--line); }
+    .pilots tfoot td { border: 0; }
+    .report .cards td::before { font-family: var(--text); font-weight: 400; }
+    .events td { white-space: normal; }
+    .events .event-note[data-note] { display: block; width: auto; text-align: left; }
+    .event-note::before { display: block; }
+}
+
+@media screen and (max-width: 360px) {
+    .report .months :is(th, td) { padding-inline: 3px; }
+    .report .months th { font-size: 13px; }
+    .months .bar { padding-right: 0; }
+    .months .bar i { display: none; }
+}
+
+@page {
+    size: A4 portrait;
+    margin: 14mm 13mm 16mm;
+    @bottom-right { content: "Seite " counter(page) " von " counter(pages); font: 9pt sans-serif; }
+}
+@media print {
+    /* Always the light colors: the dark ones would waste ink or be unreadable on paper */
+    :root:is([lang], [data-theme]) {
+        --ground: #FFFFFF; --surface: #FFFFFF; --sunken: #F4F6F8; --line: #D3DADF; --edge: #6B7C87;
+        --ink: #16232C; --muted: #526470; --act: #005387;
+        --air: #9A4A00; --air-soft: #FCE9D2; --stop: #AE2219; --stop-soft: #FBE3E0;
+        color-scheme: light;
+    }
+    .report-controls, .modal { display: none !important; }
+    body { min-height: 0; padding: 0 !important; font-size: 10pt; line-height: 1.4; }
+    /* Browsers break flex and grid containers badly across pages */
+    main.report, .report-pair { display: block; max-width: none; padding: 0; }
+    main.report > * + *, .report-pair > * + * { margin-top: 6mm; }
+
+    .report-head { flex-direction: row-reverse; justify-content: space-between; padding-bottom: 4mm; border-bottom: 1px solid var(--edge); }
+    .report-head img { width: 22mm; height: 22mm; }
+    .report-head h1 { font-size: 22pt; }
+    .report-unit { font-size: 12pt; }
+    .report .sub, .report .hint { font-size: 9pt; }
+    .note { padding: 2mm 3mm; }
+
+    .figures { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2mm; }
+    .figures .card { padding: 2mm 2.5mm; border: 1px solid var(--line); }
+    .figures dt { font-size: 8.5pt; }
+    .figures dd.num { font-size: 15pt; }
+    .figures dd.hint { font-size: 8pt; }
+
+    .report .card { border-radius: 0; }
+    .table-wrap { overflow: visible; }
+    .report section.card { border: 0; }
+    .report .list-head { padding: 0 0 1.5mm; border-radius: 0; background: none; font-size: 13pt; font-weight: 700; break-after: avoid; }
+    .report table :is(th, td) { padding: 1.3mm 2mm; font-size: 9.5pt; }
+    .report table tbody th[scope="row"] { font-size: 9.5pt; }
+    .report table .num { font-size: 10.5pt; }
+    .report table thead th { border-bottom: 1px solid var(--edge); font-size: 9pt; }
+    thead { display: table-header-group; }
+    /* Otherwise the sum would be repeated on every page */
+    tfoot { display: table-row-group; }
+    tr, .figures .card, .report-head, .months { break-inside: avoid; }
+    .report section:has(.months), .report-pair section { break-inside: avoid; }
+    .pilots :is(th, td) { padding-inline: 1mm; }
+    .hours { min-width: 14mm; margin-left: 1.5mm; }
+    /* Browsers leave out backgrounds in print, the bars need theirs */
+    .bar i { height: 3mm; print-color-adjust: exact; -webkit-print-color-adjust: exact; border: 1px solid var(--edge); }
+    .report-hints { max-width: none; break-inside: avoid; }
+    .report-hints h2 { font-size: 11pt; }
+}

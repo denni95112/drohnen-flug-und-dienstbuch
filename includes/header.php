@@ -147,6 +147,7 @@ ob_start(); ?>
 <?= $navItem(['manage_locations.php'], 'pin', 'Standorte') ?>
 <?= $navItem(['manage_drones.php'], 'drone', 'Drohnen') ?>
 <?= $navItem(['battery_overview.php'], 'battery', 'Akkus') ?>
+<?= $navItem(['annual_report.php'], 'calendar', 'Jahresbericht') ?>
 <?= $navItem(['documents.php'], 'file', 'Dokumente') ?>
 <div class="nav-sep"></div>
 <?php if ($is_admin): ?>
