@@ -15,6 +15,7 @@ function iconSprite(): string {
         'user' => '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>',
         'more' => '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>',
         'screen' => '<path d="M3 5h18v11H3zM9 20h6M12 16v4"/>',
+        'play' => '<path d="M3 5h18v14H3zM10 9l5 3-5 3z"/>',
         'settings' => '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
         'plus' => '<path d="M12 5v14M5 12h14"/>',
         'swap' => '<path d="M4 8h14l-4-4M20 16H6l4 4"/>',
