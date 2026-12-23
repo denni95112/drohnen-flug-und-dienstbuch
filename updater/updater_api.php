@@ -13,7 +13,7 @@ require_once __DIR__ . '/../includes/error_reporting.php';
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
     header('Content-Type: application/json');
-    echo json_encode(['success' => false, 'error' => 'Method not allowed']);
+    echo json_encode(['success' => false, 'error' => 'Diese Anfrage ist nicht erlaubt.']);
     exit();
 }
 
@@ -49,7 +49,7 @@ header('Content-Type: application/json');
 // Check admin authentication
 if (!isAdmin()) {
     http_response_code(403);
-    echo json_encode(['success' => false, 'error' => 'Admin access required']);
+    echo json_encode(['success' => false, 'error' => 'Dafür musst du als Admin angemeldet sein.']);
     exit();
 }
 
@@ -57,7 +57,7 @@ if (!isAdmin()) {
 $token = $_POST['csrf_token'] ?? '';
 if (!isset($_SESSION['csrf_token']) || !hash_equals($_SESSION['csrf_token'], $token)) {
     http_response_code(403);
-    echo json_encode(['success' => false, 'error' => 'CSRF-Token-Validierung fehlgeschlagen. Bitte Seite neu laden.']);
+    echo json_encode(['success' => false, 'error' => 'Die Seite ist nicht mehr aktuell. Lade sie neu und versuche es noch einmal.']);
     exit();
 }
 
@@ -78,7 +78,7 @@ try {
                 http_response_code(429);
                 echo json_encode([
                     'success' => false,
-                    'error' => 'Zu viele Update-Prüfungen. Bitte versuchen Sie es später erneut.'
+                    'error' => 'Du hast gerade erst nach Updates gesucht. Warte eine Minute und versuche es noch einmal.'
                 ]);
                 exit();
             }
@@ -114,7 +114,7 @@ try {
                 http_response_code(429);
                 echo json_encode([
                     'success' => false,
-                    'error' => 'Zu viele Update-Versuche. Bitte versuchen Sie es später erneut.'
+                    'error' => 'Warte fünf Minuten bis zum nächsten Update-Versuch.'
                 ]);
                 exit();
             }
@@ -152,8 +152,7 @@ try {
             // Check requirements first
             $requirements = $updater->checkRequirements();
             if (!$requirements['available']) {
-                $errorMsg = "Update cannot proceed. Missing required PHP extensions: " . implode(', ', $requirements['missing']) . 
-                           ". Please install the required extensions and restart your web server.";
+                $errorMsg = "Installiere die fehlenden Erweiterungen und starte den Webserver neu.";
                 http_response_code(500);
                 echo json_encode([
                     'success' => false,
@@ -199,7 +198,7 @@ try {
                 echo json_encode([
                     'success' => false,
                     'error' => $result['error'] ?? 'Update fehlgeschlagen',
-                    'rollback' => true
+                    'rollback' => $result['rolled_back'] ?? false
                 ]);
             }
             break;

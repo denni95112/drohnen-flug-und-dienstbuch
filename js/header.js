@@ -20,16 +20,17 @@ function openAdminModal(isLogout = false) {
     if (isLogout) {
         // Show logout content
         if (loginContent) loginContent.style.display = 'none';
-        if (logoutContent) logoutContent.style.display = 'block';
-        if (modalTitle) modalTitle.textContent = 'Zu normalem Benutzer wechseln';
+        if (logoutContent) logoutContent.style.display = '';
+        if (modalTitle) modalTitle.textContent = 'Admin-Modus beenden';
     } else {
         // Show login content
-        if (loginContent) loginContent.style.display = 'block';
+        if (loginContent) loginContent.style.display = '';
         if (logoutContent) logoutContent.style.display = 'none';
-        if (modalTitle) modalTitle.textContent = 'Admin Login';
+        if (modalTitle) modalTitle.textContent = 'Als Admin anmelden';
     }
     
     modal.style.display = 'block';
+    if (!isLogout) document.getElementById('admin_password').focus();
 }
 
 function closeAdminModal() {
@@ -45,125 +46,25 @@ function closeAdminModal() {
 }
 
 // Close modal on outside click
-window.onclick = function(event) {
-    const modal = document.getElementById('admin-modal');
-    if (event.target === modal) {
-        modal.style.display = 'none';
-    }
-};
-
-function toggleMenu() {
-    const menu = document.getElementById('nav-menu');
-    const backdrop = document.getElementById('nav-backdrop');
-    const toggleBtn = document.getElementById('nav-toggle-btn');
-    const isActive = menu.classList.contains('active');
-    
-    if (isActive) {
-        menu.classList.remove('active');
-        backdrop.classList.remove('active');
-        toggleBtn.setAttribute('aria-expanded', 'false');
-        document.body.style.overflow = '';
-    } else {
-        menu.classList.add('active');
-        backdrop.classList.add('active');
-        toggleBtn.setAttribute('aria-expanded', 'true');
-        document.body.style.overflow = 'hidden';
-    }
-}
-
-function toggleDropdown(event) {
-    event.preventDefault();
-    event.stopPropagation();
-    const dropdown = document.getElementById('nav-dropdown');
-    const toggleBtn = document.getElementById('nav-dropdown-toggle-btn');
-    const isActive = dropdown.classList.contains('active');
-    
-    if (isActive) {
-        dropdown.classList.remove('active');
-        toggleBtn.classList.remove('active');
-    } else {
-        dropdown.classList.add('active');
-        toggleBtn.classList.add('active');
-    }
-}
-
-// Close menu when clicking backdrop
-function closeMenuOnBackdrop(event) {
-    if (event.target.id === 'nav-backdrop') {
-        toggleMenu();
-    }
-}
-
-// Set active menu item based on current page
-function setActiveMenuItem() {
-    const currentPath = window.location.pathname;
-    const fileName = currentPath.split('/').pop() || 'dashboard.php';
-    const fileNameWithoutPath = fileName.replace('pages/', '');
-    
-    const menuLinks = document.querySelectorAll('.nav-menu a[href]');
-    menuLinks.forEach(link => {
-        const linkPath = link.getAttribute('href');
-        const linkPathWithoutDir = linkPath.replace('pages/', '');
-        if (linkPath === fileName || linkPathWithoutDir === fileName || 
-            (fileName === '' && (linkPath === 'pages/dashboard.php' || linkPath === 'dashboard.php'))) {
-            link.classList.add('active');
-        }
-    });
-}
-
-// Close menu on window resize if switching to desktop
-function handleResize() {
-    const menu = document.getElementById('nav-menu');
-    const backdrop = document.getElementById('nav-backdrop');
-    const toggleBtn = document.getElementById('nav-toggle-btn');
-    
-    if (window.innerWidth >= 768) {
-        menu.classList.remove('active');
-        backdrop.classList.remove('active');
-        toggleBtn.setAttribute('aria-expanded', 'false');
-        document.body.style.overflow = '';
-    }
-}
+document.addEventListener('click', event => {
+    if (event.target === document.getElementById('admin-modal') || event.target.closest('[data-close-admin]')) closeAdminModal();
+});
 
 // Attach event listeners when DOM is ready
 document.addEventListener('DOMContentLoaded', function() {
-    const navToggleBtn = document.getElementById('nav-toggle-btn');
-    const navDropdownToggleBtn = document.getElementById('nav-dropdown-toggle-btn');
-    const adminModalLink = document.getElementById('admin-modal-link');
+    document.querySelectorAll('[data-admin-login]').forEach(button => {
+        button.addEventListener('click', () => openAdminModal());
+    });
+    document.querySelectorAll('[data-admin-logout]').forEach(button => {
+        button.addEventListener('click', () => openAdminModal(true));
+    });
     const adminModalClose = document.getElementById('admin-modal-close');
-    const backdrop = document.getElementById('nav-backdrop');
-    
-    if (navToggleBtn) {
-        navToggleBtn.addEventListener('click', toggleMenu);
-    }
-    
-    if (navDropdownToggleBtn) {
-        navDropdownToggleBtn.addEventListener('click', toggleDropdown);
-    }
-    
-    if (backdrop) {
-        backdrop.addEventListener('click', closeMenuOnBackdrop);
-    }
-    
-    if (adminModalLink) {
-        adminModalLink.addEventListener('click', function(e) {
-            e.preventDefault();
-            openAdminModal();
-        });
-    }
-    
     if (adminModalClose) {
         adminModalClose.addEventListener('click', closeAdminModal);
     }
-    
-    // Handle admin icon click (for logout when already admin)
-    const adminLogoutIcon = document.getElementById('admin-logout-icon');
-    if (adminLogoutIcon) {
-        adminLogoutIcon.addEventListener('click', function(e) {
-            e.preventDefault();
-            openAdminModal(true);
-        });
-    }
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && document.getElementById('admin-modal').style.display === 'block') closeAdminModal();
+    });
     
     // Handle admin logout form submission via AJAX
     const adminLogoutConfirm = document.getElementById('admin-logout-confirm');
@@ -231,8 +132,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (data.success) {
                     // Show success message
                     if (logoutMessageContainer) {
-                        logoutMessageContainer.innerHTML = '<p class="admin-success">' + 
-                            htmlEscape(data.message || 'Erfolgreich zu normalem Benutzer zurückgewechselt!') + 
+                        logoutMessageContainer.innerHTML = '<p class="success-message">' + 
+                            htmlEscape(data.message || 'Der Admin-Modus ist beendet.') + 
                             '</p>';
                     }
                     
@@ -245,26 +146,26 @@ document.addEventListener('DOMContentLoaded', function() {
                 } else {
                     // Show error message
                     if (logoutMessageContainer) {
-                        logoutMessageContainer.innerHTML = '<p class="admin-error">' + 
-                            (data.error || 'Ein Fehler ist aufgetreten.') + 
+                        logoutMessageContainer.innerHTML = '<p class="error-message">' + 
+                            htmlEscape(data.error || 'Ein Fehler ist aufgetreten.') + 
                             '</p>';
                     }
                     
                     // Re-enable button
                     if (logoutButton) {
                         logoutButton.disabled = false;
-                        logoutButton.textContent = 'Zu normalem Benutzer wechseln';
+                        logoutButton.textContent = 'Admin-Modus beenden';
                     }
                 }
             } catch (error) {
                 // Show error message with actual error details
-                let errorMessage = 'Ein Fehler ist aufgetreten. Bitte versuchen Sie es erneut.';
+                let errorMessage = 'Das hat nicht geklappt. Versuche es noch einmal.';
                 if (error.message) {
                     errorMessage = error.message;
                 }
                 
                 if (logoutMessageContainer) {
-                    logoutMessageContainer.innerHTML = '<p class="admin-error">' + 
+                    logoutMessageContainer.innerHTML = '<p class="error-message">' + 
                         htmlEscape(errorMessage) + 
                         '</p>';
                 }
@@ -272,7 +173,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 // Re-enable button
                 if (logoutButton) {
                     logoutButton.disabled = false;
-                    logoutButton.textContent = 'Zu normalem Benutzer wechseln';
+                    logoutButton.textContent = 'Admin-Modus beenden';
                 }
                 
                 console.error('Admin logout error:', error);
@@ -337,7 +238,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     
                     // Show error message
                     if (messageContainer) {
-                        messageContainer.innerHTML = '<p class="admin-error">' + 
+                        messageContainer.innerHTML = '<p class="error-message">' + 
                             htmlEscape(errorMessage) + 
                             '</p>';
                     }
@@ -356,8 +257,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (data.success) {
                     // Show success message
                     if (messageContainer) {
-                        messageContainer.innerHTML = '<p class="admin-success">' + 
-                            htmlEscape(data.message || 'Erfolgreich als Admin angemeldet!') + 
+                        messageContainer.innerHTML = '<p class="success-message">' + 
+                            htmlEscape(data.message || 'Du bist als Admin angemeldet.') + 
                             '</p>';
                     }
                     
@@ -375,13 +276,13 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             } catch (error) {
                 // Show error message with actual error details
-                let errorMessage = 'Ein Fehler ist aufgetreten. Bitte versuchen Sie es erneut.';
+                let errorMessage = 'Das hat nicht geklappt. Versuche es noch einmal.';
                 if (error.message) {
                     errorMessage = error.message;
                 }
                 
                 if (messageContainer) {
-                    messageContainer.innerHTML = '<p class="admin-error">' + 
+                    messageContainer.innerHTML = '<p class="error-message">' + 
                         htmlEscape(errorMessage) + 
                         '</p>';
                 }
@@ -396,24 +297,4 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
     }
-    
-    // Set active menu item
-    setActiveMenuItem();
-    
-    // Handle window resize
-    window.addEventListener('resize', handleResize);
-    
-    // Close menu when clicking outside on mobile
-    document.addEventListener('click', function(event) {
-        const menu = document.getElementById('nav-menu');
-        const toggleBtn = document.getElementById('nav-toggle-btn');
-        
-        if (window.innerWidth < 768 && 
-            menu.classList.contains('active') &&
-            !menu.contains(event.target) &&
-            !toggleBtn.contains(event.target)) {
-            toggleMenu();
-        }
-    });
 });
-

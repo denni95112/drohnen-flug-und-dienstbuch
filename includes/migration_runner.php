@@ -204,6 +204,7 @@ function hasPendingMigrations($db = null) {
                 return false;
             }
             $db = new SQLite3($dbPath);
+            $db->busyTimeout(5000);
         } catch (Exception $e) {
             return false;
         }

@@ -23,7 +23,6 @@
     const updateCompleteSection = document.getElementById('update-complete-section');
     const progressBarFill = document.getElementById('progress-bar-fill');
     const progressText = document.getElementById('progress-text');
-    const updateStatus = document.getElementById('update-status');
     const newVersionBadge = document.getElementById('new-version-badge');
     const releaseNotes = document.getElementById('release-notes');
     const releaseUrl = document.getElementById('release-url');
@@ -82,13 +81,13 @@
             if (data.success && data.data) {
                 handleUpdateCheckResult(data.data);
             } else {
-                showError(data.error || 'Fehler beim Prüfen auf Updates');
+                showError(data.error || 'Die Suche nach Updates hat nicht geklappt.');
             }
         })
         .catch(error => {
             updateCheckInProgress = false;
             setButtonLoading(checkBtn, false);
-            showError('Netzwerkfehler: ' + error.message);
+            showError('Keine Antwort vom Server: ' + error.message);
         });
     }
     
@@ -98,23 +97,20 @@
     function handleUpdateCheckResult(result) {
         hideAllSections();
         
-        // Debug: log the result
-        console.log('Update check result:', result);
-        
         if (result.error) {
-            showError(result.error);
+            showError('Die Suche nach Updates hat nicht geklappt: ' + result.error);
             return;
         }
         
         if (result.available) {
             // Show update available section
             if (updateAvailableSection) {
-                updateAvailableSection.style.display = 'block';
+                updateAvailableSection.style.display = '';
             }
             
             // Set new version
             if (newVersionBadge) {
-                newVersionBadge.textContent = 'v' + result.latest_version;
+                newVersionBadge.textContent = result.latest_version;
             }
             
             // Set release notes
@@ -126,7 +122,7 @@
             // Set release URL
             if (result.release_url && releaseUrl) {
                 releaseUrl.href = result.release_url;
-                releaseUrl.style.display = 'block';
+                releaseUrl.style.display = '';
             }
         } else {
             // Show no update section
@@ -143,12 +139,16 @@
         if (!notes) return '';
         
         // Simple markdown-like formatting
-        let html = notes
+        const div = document.createElement('div');
+        div.textContent = notes;
+        let html = div.innerHTML
             .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
             .replace(/\*(.*?)\*/g, '<em>$1</em>')
-            .replace(/^### (.*$)/gim, '<h3>$1</h3>')
-            .replace(/^## (.*$)/gim, '<h2>$1</h2>')
-            .replace(/^# (.*$)/gim, '<h1>$1</h1>')
+            .replace(/\r/g, '')
+            .replace(/^#{1,3} (.*)$/gm, '<h3>$1</h3>')
+            .replace(/^[-*] (.*)$/gm, '<li>$1</li>')
+            .replace(/(?:<li>.*<\/li>\n?)+/g, '<ul>$&</ul>')
+            .replace(/(<\/h3>|<\/li>|<\/ul>)\n+/g, '$1')
             .replace(/\n/g, '<br>');
         
         return html;
@@ -162,23 +162,24 @@
             return;
         }
         
-        const version = newVersionBadge ? newVersionBadge.textContent.replace('v', '') : '';
+        const version = newVersionBadge ? newVersionBadge.textContent : '';
         if (!version) {
-            showError('Version nicht gefunden');
+            showError('Die neue Version ist nicht bekannt. Prüfe noch einmal auf Updates.');
             return;
         }
         
-        if (!confirm('Möchten Sie wirklich auf Version ' + version + ' aktualisieren?\n\nDas Update kann einige Minuten dauern. Bitte schließen Sie diese Seite nicht.')) {
+        if (!confirm('Jetzt auf Version ' + version + ' aktualisieren?\n\nDas Update kann einige Minuten dauern. Lass diese Seite so lange offen.')) {
             return;
         }
         
         isUpdating = true;
+        hideMessages();
         hideAllSections();
         if (updateProgressSection) {
             updateProgressSection.style.display = 'block';
         }
         
-        setProgress(0, 'Update wird gestartet...');
+        setProgress(0, 'Dateien werden heruntergeladen und ersetzt');
         
         // Perform update
         performUpdate(version);
@@ -204,7 +205,7 @@
             isUpdating = false;
             
             if (data.success) {
-                setProgress(100, 'Update abgeschlossen!');
+                setProgress(100, 'Update abgeschlossen');
                 
                 // Show completion section
                 setTimeout(() => {
@@ -212,44 +213,32 @@
                         updateProgressSection.style.display = 'none';
                     }
                     if (updateCompleteSection) {
-                        updateCompleteSection.style.display = 'block';
+                        updateCompleteSection.style.display = '';
                     }
                     
                     // Show results
                     if (updateResults) {
-                        let resultsHtml = '<div class="update-success">';
-                        resultsHtml += '<p><strong>Update erfolgreich abgeschlossen!</strong></p>';
-                        resultsHtml += '<ul>';
-                        resultsHtml += '<li>Dateien aktualisiert: ' + (data.files_updated || 0) + '</li>';
-                        resultsHtml += '<li>Dateien entfernt: ' + (data.files_removed || 0) + '</li>';
+                        let resultsHtml = '<p>Lade die Seite neu, um die neue Version zu verwenden.</p><ul>';
+                        resultsHtml += '<li>Aktualisierte Dateien: ' + Number(data.files_updated || 0) + '</li>';
+                        resultsHtml += '<li>Entfernte Dateien: ' + Number(data.files_removed || 0) + '</li>';
                         if (data.backup_path) {
-                            resultsHtml += '<li>Backup erstellt: ' + data.backup_path + '</li>';
+                            resultsHtml += '<li>Backup: <code>' + escapeHtml(data.backup_path) + '</code></li>';
                         }
                         resultsHtml += '</ul>';
-                        resultsHtml += '<p>Bitte laden Sie die Seite neu, um die neue Version zu verwenden.</p>';
-                        resultsHtml += '</div>';
                         updateResults.innerHTML = resultsHtml;
                     }
                 }, 1000);
             } else {
                 setProgress(0, 'Update fehlgeschlagen');
                 
-                // Format error message - preserve line breaks for better readability
-                let errorMsg = data.error || 'Update fehlgeschlagen';
+                let errorMsg = data.error || 'Das Update ist fehlgeschlagen.';
                 if (data.missing_extensions && data.missing_extensions.length > 0) {
-                    errorMsg = '<strong>Fehlende PHP-Erweiterungen:</strong> ' + data.missing_extensions.join(', ') + '<br><br>' + errorMsg;
+                    errorMsg = 'Fehlende PHP-Erweiterungen: ' + data.missing_extensions.join(', ') + '\n' + errorMsg;
                 }
-                
-                // Show error with better formatting
-                const errorContainer = document.getElementById('error-message-container');
-                if (errorContainer) {
-                    errorContainer.innerHTML = errorMsg.replace(/\n/g, '<br>');
-                    errorContainer.style.display = 'block';
-                }
-                
                 if (data.rollback) {
-                    showError('Das Update wurde automatisch zurückgesetzt. Bitte versuchen Sie es später erneut.');
+                    errorMsg += '\nDer alte Stand wurde wiederhergestellt. Versuche es später noch einmal.';
                 }
+                showError(errorMsg);
                 
                 // Show update available section again
                 setTimeout(() => {
@@ -257,7 +246,7 @@
                         updateProgressSection.style.display = 'none';
                     }
                     if (updateAvailableSection) {
-                        updateAvailableSection.style.display = 'block';
+                        updateAvailableSection.style.display = '';
                     }
                 }, 5000);
             }
@@ -265,7 +254,7 @@
         .catch(error => {
             isUpdating = false;
             setProgress(0, 'Fehler aufgetreten');
-            showError('Netzwerkfehler: ' + error.message);
+            showError('Keine Antwort vom Server: ' + error.message);
             
             // Show update available section again
             setTimeout(() => {
@@ -273,7 +262,7 @@
                     updateProgressSection.style.display = 'none';
                 }
                 if (updateAvailableSection) {
-                    updateAvailableSection.style.display = 'block';
+                    updateAvailableSection.style.display = '';
                 }
             }, 3000);
         });
@@ -297,18 +286,14 @@
     function setButtonLoading(button, loading) {
         if (!button) return;
         
-        const text = button.querySelector('.btn-text');
-        const spinner = button.querySelector('.btn-spinner');
-        
-        if (loading) {
-            button.disabled = true;
-            if (text) text.style.display = 'none';
-            if (spinner) spinner.style.display = 'inline';
-        } else {
-            button.disabled = false;
-            if (text) text.style.display = 'inline';
-            if (spinner) spinner.style.display = 'none';
-        }
+        button.disabled = loading;
+        button.textContent = loading ? 'Suche nach Updates…' : 'Auf Updates prüfen';
+    }
+    
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
     }
     
     /**
@@ -317,8 +302,7 @@
     function showError(message) {
         hideMessages();
         if (errorContainer) {
-            // Allow HTML in error messages for better formatting
-            errorContainer.innerHTML = message.replace(/\n/g, '<br>');
+            errorContainer.textContent = message;
             errorContainer.style.display = 'block';
         }
     }

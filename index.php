@@ -59,7 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     require_once __DIR__ . '/includes/utils.php';
     
     if (checkRateLimit('login', 5, 900)) {
-        $error = 'Zu viele fehlgeschlagene Anmeldeversuche. Bitte versuchen Sie es später erneut.';
+        $error = 'Zu viele falsche Passwörter. Versuche es später noch einmal.';
     } else {
         $password = $_POST['password'] ?? '';
         $verifyResult = verifyPassword($password, $config['password_hash']);
@@ -79,46 +79,47 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit();
         } else {
             recordFailedAttempt('login');
-            $error = 'Falsches Passwort!';
+            $error = 'Das Passwort ist falsch.';
             sleep(1);
         }
     }
 }
 ?>
-
 <!DOCTYPE html>
 <html lang="de">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login - <?php echo $config['navigation_title'] ?></title>
-    <link rel="stylesheet" href="css/login.css?v=<?php echo APP_VERSION; ?>">
+    <title>Anmelden - Flug- und Dienstbuch</title>
+    <?php include __DIR__ . '/includes/head.php'; ?>
     <link rel="manifest" href="manifest.json">
-
-
-    <script src="js/index.js"></script>
-
+    <script src="js/index.js?v=<?php echo urlencode(APP_VERSION); ?>"></script>
 </head>
 <body>
-    <div class="login-container">
-        <?php 
-        $logo_path = $config['logo_path'] ?? '';
-        if (!empty($logo_path) && file_exists(__DIR__ . '/' . $logo_path)): 
-        ?>
-            <img src="<?php echo htmlspecialchars($logo_path, ENT_QUOTES, 'UTF-8'); ?>" alt="Logo" class="login-logo">
-        <?php endif; ?>
-        <h1>Login</h1>
-        <h3><?php echo $config['navigation_title'] ?></h3>
-        <form method="post" action="index.php" class="login-form">
-            <div class="form-group">
-                <input type="password" id="password" name="password" placeholder="Passwort eingeben" required>
+    <?php require_once __DIR__ . '/includes/icons.php'; echo iconSprite(); ?>
+    <main class="solo">
+        <form method="post" action="index.php" class="solo-box">
+            <?php $logo_path = $config['logo_path'] ?? ''; ?>
+            <?php if (!empty($logo_path) && file_exists(__DIR__ . '/' . $logo_path)): ?>
+                <img src="<?php echo htmlspecialchars($logo_path, ENT_QUOTES, 'UTF-8'); ?>" alt="" class="logo">
+            <?php else: ?>
+                <svg class="mark" aria-hidden="true"><use href="#i-drone"/></svg>
+            <?php endif; ?>
+            <div>
+                <h1>Flug- und Dienstbuch</h1>
+                <p class="sub"><?php echo htmlspecialchars($config['navigation_title'] ?? '', ENT_QUOTES, 'UTF-8') ?></p>
             </div>
             <?php if ($error): ?>
-                <p class="error-message"><?php echo $error; ?></p>
+                <p class="error-message" role="alert"><?php echo htmlspecialchars($error); ?></p>
             <?php endif; ?>
-            <button type="submit" class="btn-login">Einloggen</button>
+            <div class="field">
+                <label for="password">Passwort</label>
+                <input type="password" id="password" name="password" autocomplete="current-password" autofocus required>
+            </div>
+            <button type="submit" class="btn btn-primary btn-big">Anmelden</button>
+            <p class="hint">Du bleibst auf diesem Gerät 30 Tage angemeldet.</p>
         </form>
-        <?php include __DIR__ . '/includes/footer.php'; ?>
-    </div>
+    </main>
+    <?php include __DIR__ . '/includes/footer.php'; ?>
 </body>
 </html>

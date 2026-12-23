@@ -17,6 +17,7 @@ require_once __DIR__ . '/../includes/auth.php';
 $is_admin = isAdmin();
 $dbPath = getDatabasePath();
 $db = new SQLite3($dbPath);
+$db->busyTimeout(5000);
 
 // Note: POST handling for location creation and file upload has been moved to api/locations.php
 // File downloads still handled here (decryption requires session key)
@@ -95,140 +96,113 @@ if (isset($_GET['download_file']) && isset($_GET['location_id'])) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Flugstandorte verwalten</title>
-    <link rel="stylesheet" href="../css/styles.css?v=<?php echo APP_VERSION; ?>">
-    <link rel="stylesheet" href="../css/manage_locations.css?v=<?php echo APP_VERSION; ?>">
-    <link rel="stylesheet" href="../css/view_events.css?v=<?php echo APP_VERSION; ?>">
+    <title>Standorte - Flug- und Dienstbuch</title>
+    <?php include __DIR__ . '/../includes/head.php'; ?>
+    <link rel="stylesheet" href="../css/manage.css?v=<?php echo APP_VERSION; ?>">
     <script>
         window.isAdmin = <?php echo $is_admin ? 'true' : 'false'; ?>;
     </script>
-    <script src="../js/manage_locations.js"></script>
+    <script src="../js/manage.js?v=<?php echo APP_VERSION; ?>"></script>
+    <script src="../js/manage_locations.js?v=<?php echo APP_VERSION; ?>"></script>
 </head>
 <body>
     <?php include __DIR__ . '/../includes/header.php'; ?>
     <main>
-        <h1>Flugstandorte verwalten</h1>
-
-        <!-- Message containers -->
-        <div id="message-container"></div>
-        <div id="error-container"></div>
-
-        <!-- Add Location Form -->
-        <form id="add-location-form">
-            <?php require_once __DIR__ . '/../includes/csrf.php'; csrf_field(); ?>
+        <div class="page-title">
             <div>
-                <label for="location_name">Standortname</label>
-                <input type="text" id="location_name" name="location_name" placeholder="Name des Standorts" required>
+                <h1>Standorte</h1>
+                <p class="sub" id="location-summary" aria-live="polite">Lade Daten…</p>
             </div>
-            <br>
-            <div>
-                <label for="latitude">Breitengrad</label>
-                <input type="text" id="latitude" name="latitude" required>
-            </div>
-            <div>
-                <label for="longitude">Längengrad</label>
-                <input type="text" id="longitude" name="longitude" required>
-            </div>
-            <button type="button" class="button-full" id="set-location-btn">
-                <span id="set-location-text">Position automatisch setzen</span>
-                <span id="location-spinner" class="spinner" style="display: none;"></span>
-            </button>
-            <div>
-                <label for="description">Beschreibung (optional)</label>
-                <br>
-                <textarea id="description" name="description" placeholder="Beschreibung des Standorts"></textarea>
-            </div>
-            <div>
-                <label>
-                    <input type="checkbox" id="training" name="training" checked>
-                    Ist ein Übungsflug
-                </label>
-            </div>
+            <button type="button" class="btn btn-primary" data-open-dialog="addLocationModal"><?= icon('plus') ?>Standort anlegen</button>
+        </div>
 
-            <button type="submit" class="button-full">Standort hinzufügen</button>
-        </form>
+        <div id="message-container" role="status"></div>
+        <div id="error-container" role="alert"></div>
 
-        <!-- Locations Table -->
-        <h2>Vorhandene Standorte</h2>
+        <div class="toolbar">
+            <label class="chip"><input type="checkbox" id="filter_training" name="filter_training"><span>Nur Einsätze</span></label>
+        </div>
 
-        <div class="filter-container">
-            <div class="filter-form">
-                <div class="filter-checkbox-group">
-                    <input type="checkbox" id="filter_training" name="filter_training">
-                    <label for="filter_training">Nur Einsätze anzeigen</label>
-                </div>
-                <button class="button-full" type="button" id="apply-filter-btn">Filter anwenden</button>
+        <!-- Filled by manage_locations.js -->
+        <div id="locations-list" class="card list" hidden></div>
+
+        <div id="addLocationModal" class="modal" data-dialog role="dialog" aria-modal="true" aria-labelledby="addLocationModal-title">
+            <div class="modal-content">
+                <button type="button" class="modal-close" data-close-dialog aria-label="Schließen">&times;</button>
+                <h2 id="addLocationModal-title">Standort anlegen</h2>
+                <div class="error-message" role="alert" hidden></div>
+                <form id="add-location-form" class="stack">
+                    <?php require_once __DIR__ . '/../includes/csrf.php'; csrf_field(); ?>
+                    <div class="field">
+                        <label for="location_name">Name des Standorts</label>
+                        <input type="text" id="location_name" name="location_name" autocomplete="off" required>
+                    </div>
+                    <div class="stack">
+                        <button type="button" class="btn" id="set-location-btn"><?= icon('pin') ?><span id="set-location-text">Meine Position übernehmen</span></button>
+                        <p id="set-location-status" class="hint" role="status" hidden></p>
+                        <div class="cols">
+                            <div class="field">
+                                <label for="latitude">Breitengrad</label>
+                                <input type="text" id="latitude" name="latitude" placeholder="52.1621" autocomplete="off" required>
+                            </div>
+                            <div class="field">
+                                <label for="longitude">Längengrad</label>
+                                <input type="text" id="longitude" name="longitude" placeholder="10.5312" autocomplete="off" required>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label for="description">Beschreibung (optional)</label>
+                        <textarea id="description" name="description"></textarea>
+                    </div>
+                    <div>
+                        <label class="check"><input type="checkbox" id="training" name="training" checked> Übungsflug</label>
+                        <p class="hint">Ohne Haken zählt der Standort als Einsatz.</p>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-big">Standort anlegen</button>
+                    <button type="button" class="btn" data-close-dialog>Abbrechen</button>
+                </form>
             </div>
         </div>
 
-        <div id="loading-indicator" style="display: none;">Lade Daten...</div>
-
-        <table id="locations-table">
-            <thead>
-                <tr>
-                    <th>ID</th>
-                    <th>Standortname</th>
-                    <th>Breitengrad</th>
-                    <th>Längengrad</th>
-                    <th>Beschreibung</th>
-                    <th>Erstellt am</th>
-                    <th>Einsatz</th>
-                    <th>Datei hochladen</th>
-                    <th>Datei herunterladen</th>
-                    <th>Aktionen</th>
-                </tr>
-            </thead>
-            <tbody id="locations-tbody">
-                <!-- Will be populated by JavaScript -->
-            </tbody>
-        </table>
-
-        <!-- Edit Location Modal -->
         <?php if ($is_admin): ?>
-        <div id="editLocationModal" class="modal">
+        <div id="editLocationModal" class="modal" data-dialog role="dialog" aria-modal="true" aria-labelledby="editLocationModal-title">
             <div class="modal-content">
-                <span class="modal-close">&times;</span>
-                <h2>Standort bearbeiten</h2>
-                <form id="editLocationForm">
+                <button type="button" class="modal-close" data-close-dialog aria-label="Schließen">&times;</button>
+                <h2 id="editLocationModal-title">Standort bearbeiten</h2>
+                <div class="error-message" role="alert" hidden></div>
+                <form id="editLocationForm" class="stack">
                     <?php require_once __DIR__ . '/../includes/csrf.php'; csrf_field(); ?>
                     <input type="hidden" name="edit_location_id" id="edit_location_id">
-                    
-                    <div class="form-group">
-                        <label for="edit_location_name">Standortname</label>
-                        <input type="text" id="edit_location_name" name="location_name" required>
+                    <div class="field">
+                        <label for="edit_location_name">Name des Standorts</label>
+                        <input type="text" id="edit_location_name" name="location_name" autocomplete="off" required>
                     </div>
-                    
-                    <div class="form-group">
+                    <div class="field">
                         <label for="edit_location_description">Beschreibung (optional)</label>
-                        <textarea id="edit_location_description" name="description" rows="5"></textarea>
+                        <textarea id="edit_location_description" name="description"></textarea>
                     </div>
-                    
-                    <div class="form-group">
-                        <label for="edit_location_created_at">Erstellt am</label>
+                    <div class="field">
+                        <label for="edit_location_created_at">Angelegt am</label>
                         <input type="datetime-local" id="edit_location_created_at" name="created_at" required>
                     </div>
-                    
-                    <div class="form-group">
-                        <label>
-                            <input type="checkbox" id="edit_location_training" name="training">
-                            Ist ein Übungsflug
-                        </label>
+                    <div>
+                        <label class="check"><input type="checkbox" id="edit_location_training" name="training"> Übungsflug</label>
+                        <p class="hint">Ohne Haken zählt der Standort als Einsatz.</p>
                     </div>
-                    
-                    <div class="form-group">
-                        <label>Breitengrad (nicht editierbar)</label>
-                        <input type="text" id="edit_location_latitude" readonly style="background-color: #f0f0f0;">
+                    <div class="cols">
+                        <div class="field">
+                            <label for="edit_location_latitude">Breitengrad</label>
+                            <input type="text" id="edit_location_latitude" readonly>
+                        </div>
+                        <div class="field">
+                            <label for="edit_location_longitude">Längengrad</label>
+                            <input type="text" id="edit_location_longitude" readonly>
+                        </div>
                     </div>
-                    
-                    <div class="form-group">
-                        <label>Längengrad (nicht editierbar)</label>
-                        <input type="text" id="edit_location_longitude" readonly style="background-color: #f0f0f0;">
-                    </div>
-                    
-                    <div class="form-actions">
-                        <button type="submit" class="btn-submit">Speichern</button>
-                        <button type="button" class="btn-cancel" onclick="closeEditLocationModal()">Abbrechen</button>
-                    </div>
+                    <p class="hint">Die Position lässt sich nicht ändern. Lege dafür einen neuen Standort an.</p>
+                    <button type="submit" class="btn btn-primary btn-big">Änderungen speichern</button>
+                    <button type="button" class="btn" data-close-dialog>Abbrechen</button>
                 </form>
             </div>
         </div>

@@ -11,6 +11,7 @@ initApiEndpoint(true, false);
 
 $dbPath = getDatabasePath();
 $db = new SQLite3($dbPath);
+$db->busyTimeout(5000);
 $db->enableExceptions(true);
 $db->exec('PRAGMA foreign_keys = ON');
 
@@ -50,29 +51,36 @@ function handleGetEventsList($db) {
             e.event_start_date,
             e.event_end_date,
             e.type_id,
-            e.notes,
-            GROUP_CONCAT(p.id) as pilot_ids,
-            GROUP_CONCAT(p.name) as pilot_names
+            e.notes
         FROM events e
-        LEFT JOIN pilot_events pe ON e.id = pe.event_id
-        LEFT JOIN pilots p ON pe.pilot_id = p.id
         WHERE e.event_start_date >= :start_date AND e.event_start_date <= :end_date
-        GROUP BY e.id
         ORDER BY e.event_start_date DESC
     ");
     $stmt->bindValue(':start_date', $startDateUTC, SQLITE3_TEXT);
     $stmt->bindValue(':end_date', $endDateUTC, SQLITE3_TEXT);
     $result = $stmt->execute();
     
+    // Names may contain commas, so read them row by row instead of with GROUP_CONCAT
+    $pilotStmt = $db->prepare('SELECT p.id, p.name FROM pilot_events pe JOIN pilots p ON pe.pilot_id = p.id WHERE pe.event_id = :event_id');
+    
     while ($row = $result->fetchArray(SQLITE3_ASSOC)) {
+        $pilotIds = [];
+        $pilotNames = [];
+        $pilotStmt->bindValue(':event_id', $row['id'], SQLITE3_INTEGER);
+        $pilotResult = $pilotStmt->execute();
+        while ($pilot = $pilotResult->fetchArray(SQLITE3_ASSOC)) {
+            $pilotIds[] = (string)$pilot['id'];
+            $pilotNames[] = $pilot['name'];
+        }
+        
         $events[] = [
             'id' => $row['id'],
             'event_start_date' => toLocalTime($row['event_start_date']),
             'event_end_date' => toLocalTime($row['event_end_date']),
             'type_id' => $row['type_id'],
             'notes' => $row['notes'],
-            'pilot_ids' => $row['pilot_ids'] ? explode(',', $row['pilot_ids']) : [],
-            'pilot_names' => $row['pilot_names'] ? explode(',', $row['pilot_names']) : []
+            'pilot_ids' => $pilotIds,
+            'pilot_names' => $pilotNames
         ];
     }
     
@@ -98,15 +106,15 @@ function handleCreateEvent($db) {
     
     // Validation
     if (empty($eventStartDate) || empty($eventEndDate) || empty($typeId) || empty($notes)) {
-        sendErrorResponse('Bitte füllen Sie alle erforderlichen Felder aus.', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte fülle alle Felder aus.', 'VALIDATION_ERROR', 400);
     }
     
     if (!in_array($typeId, [1, 2, 3])) {
-        sendErrorResponse('Ungültiger Ereignistyp.', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte wähle einen Typ aus.', 'VALIDATION_ERROR', 400);
     }
     
     if (strtotime($eventEndDate) <= strtotime($eventStartDate)) {
-        sendErrorResponse('Das Enddatum muss nach dem Startdatum liegen.', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Das Ende muss nach dem Beginn liegen.', 'VALIDATION_ERROR', 400);
     }
     
     if (empty($pilotIds) || !is_array($pilotIds)) {
@@ -139,7 +147,7 @@ function handleCreateEvent($db) {
         
         if (!$stmt->execute()) {
             $db->exec('ROLLBACK');
-            sendErrorResponse('Fehler beim Erstellen des Ereignisses.', 'DATABASE_ERROR', 500);
+            sendErrorResponse('Fehler beim Erstellen des Dienstes.', 'DATABASE_ERROR', 500);
         }
         
         $eventId = $db->lastInsertRowID();
@@ -159,10 +167,10 @@ function handleCreateEvent($db) {
         $db->exec('COMMIT');
         
         // Log request
-        $response = ['success' => true, 'message' => 'Ereignis erfolgreich erstellt', 'data' => ['event_id' => $eventId]];
+        $response = ['success' => true, 'message' => 'Dienst erfolgreich erstellt', 'data' => ['event_id' => $eventId]];
         logRequest($db, $requestId, 'create_event', $response);
         
-        sendSuccessResponse(['event_id' => $eventId], 'Das Ereignis wurde erfolgreich hinzugefügt.');
+        sendSuccessResponse(['event_id' => $eventId], 'Der Dienst ist im Dienstbuch eingetragen.');
         
     } catch (Exception $e) {
         $db->exec('ROLLBACK');
@@ -172,7 +180,7 @@ function handleCreateEvent($db) {
             'file' => $e->getFile(),
             'line' => $e->getLine()
         ]);
-        sendErrorResponse('Fehler beim Erstellen des Ereignisses.', 'DATABASE_ERROR', 500);
+        sendErrorResponse('Fehler beim Erstellen des Dienstes.', 'DATABASE_ERROR', 500);
     }
 }
 
@@ -180,10 +188,11 @@ function handleCreateEvent($db) {
  * Delete an event
  */
 function handleDeleteEvent($db, $eventId) {
+    requireAdminOrToken(); // Same rule as in view_events.php
     verifyApiCsrf();
     
     if ($eventId <= 0) {
-        sendErrorResponse('Invalid event ID', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Dienst nicht gefunden.', 'VALIDATION_ERROR', 400);
     }
     
     try {
@@ -192,14 +201,14 @@ function handleDeleteEvent($db, $eventId) {
         $stmt->bindValue(':id', $eventId, SQLITE3_INTEGER);
         
         if (!$stmt->execute()) {
-            sendErrorResponse('Fehler beim Löschen des Ereignisses.', 'DATABASE_ERROR', 500);
+            sendErrorResponse('Fehler beim Löschen des Dienstes.', 'DATABASE_ERROR', 500);
         }
         
         if ($db->changes() === 0) {
-            sendErrorResponse('Ereignis nicht gefunden.', 'EVENT_NOT_FOUND', 404);
+            sendErrorResponse('Dienst nicht gefunden.', 'EVENT_NOT_FOUND', 404);
         }
         
-        sendSuccessResponse(null, 'Ereignis erfolgreich gelöscht');
+        sendSuccessResponse(null, 'Dienst erfolgreich gelöscht');
         
     } catch (Exception $e) {
         logError("Event delete error: " . $e->getMessage(), [
@@ -207,7 +216,7 @@ function handleDeleteEvent($db, $eventId) {
             'file' => $e->getFile(),
             'line' => $e->getLine()
         ]);
-        sendErrorResponse('Fehler beim Löschen des Ereignisses.', 'DATABASE_ERROR', 500);
+        sendErrorResponse('Fehler beim Löschen des Dienstes.', 'DATABASE_ERROR', 500);
     }
 }
 

@@ -11,6 +11,7 @@ initApiEndpoint(true, false);
 
 $dbPath = getDatabasePath();
 $db = new SQLite3($dbPath);
+$db->busyTimeout(5000);
 $db->enableExceptions(true);
 $db->exec('PRAGMA foreign_keys = ON');
 
@@ -25,6 +26,8 @@ if ($method === 'POST' && $action === 'start') {
     handleEndFlight($db);
 } elseif ($method === 'POST' && $action === 'create') {
     handleCreateFlight($db);
+} elseif ($method === 'POST' && $action === 'create_sim') {
+    handleCreateSimSession($db);
 } elseif ($method === 'POST' && $action === 'update') {
     handleUpdateFlight($db);
 } elseif ($method === 'DELETE' && isset($_GET['id'])) {
@@ -34,7 +37,7 @@ if ($method === 'POST' && $action === 'start') {
 } elseif ($method === 'GET' && $action === 'list') {
     handleGetFlightsList($db);
 } else {
-    sendErrorResponse('Invalid endpoint. Use ?action=start|end|create|update|dashboard|list or ?id= for DELETE', 'INVALID_ENDPOINT', 404);
+    sendErrorResponse('Invalid endpoint. Use ?action=start|end|create|create_sim|update|dashboard|list or ?id= for DELETE', 'INVALID_ENDPOINT', 404);
 }
 
 /**
@@ -55,7 +58,7 @@ function handleStartFlight($db) {
     
     // Validation
     if ($pilotId <= 0) {
-        sendErrorResponse('Invalid pilot ID', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte wähle einen Piloten aus.', 'VALIDATION_ERROR', 400);
     }
     
     $stmt = $db->prepare('SELECT id FROM pilots WHERE id = :pilot_id');
@@ -77,7 +80,7 @@ function handleStartFlight($db) {
         
         if ($lockOnInvalid) {
             $hasValidLicense = false;
-            $currentDate = new DateTime('now', new DateTimeZone('UTC'));
+            $currentDate = getLicenseReferenceDate();
             
             // Check A1/A3 license
             if (!empty($pilotResult['a1_a3_license_valid_until'])) {
@@ -102,15 +105,15 @@ function handleStartFlight($db) {
     }
     
     if ($droneId <= 0) {
-        sendErrorResponse('Invalid drone ID', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte wähle eine Drohne aus.', 'VALIDATION_ERROR', 400);
     }
     if ($batteryNumber <= 0) {
-        sendErrorResponse('Bitte geben Sie eine gültige Batterienummer ein.', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte eine Akku-Nummer ab 1 angeben.', 'VALIDATION_ERROR', 400);
     }
     
     try {
         // Begin transaction
-        $db->exec('BEGIN TRANSACTION');
+        $db->exec('BEGIN IMMEDIATE TRANSACTION');
         
         // Check if pilot already has ongoing flight
         $stmt = $db->prepare("SELECT id FROM flights WHERE pilot_id = :pilot_id AND flight_end_date IS NULL");
@@ -175,12 +178,12 @@ function handleEndFlight($db) {
     checkDuplicateRequest($db, $requestId, 'end_flight');
     
     if ($flightId <= 0) {
-        sendErrorResponse('Invalid flight ID', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Flug nicht gefunden.', 'VALIDATION_ERROR', 400);
     }
     
     try {
         // Begin transaction
-        $db->exec('BEGIN TRANSACTION');
+        $db->exec('BEGIN IMMEDIATE TRANSACTION');
         
         // Check if flight exists and is still ongoing (optimistic lock)
         $stmt = $db->prepare("SELECT id, pilot_id, flight_end_date FROM flights WHERE id = :flight_id");
@@ -255,7 +258,7 @@ function handleCreateFlight($db) {
     
     // Validation
     if ($pilotId <= 0) {
-        sendErrorResponse('Invalid pilot ID', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte wähle einen Piloten aus.', 'VALIDATION_ERROR', 400);
     }
     
     $stmt = $db->prepare('SELECT id FROM pilots WHERE id = :pilot_id');
@@ -277,7 +280,7 @@ function handleCreateFlight($db) {
         
         if ($lockOnInvalid) {
             $hasValidLicense = false;
-            $currentDate = new DateTime('now', new DateTimeZone('UTC'));
+            $currentDate = getLicenseReferenceDate();
             
             // Check A1/A3 license
             if (!empty($pilotResult['a1_a3_license_valid_until'])) {
@@ -296,26 +299,26 @@ function handleCreateFlight($db) {
             }
             
             if (!$hasValidLicense) {
-                sendErrorResponse('Flug kann nicht gestartet werden: Fernpilotenschein ungültig.', 'LICENSE_INVALID', 400);
+                sendErrorResponse('Flug kann nicht eingetragen werden: Fernpilotenschein ungültig.', 'LICENSE_INVALID', 400);
             }
         }
     }
     
     if (empty($flightDate) || empty($flightEndDate)) {
-        sendErrorResponse('Start- und Enddatum sind erforderlich.', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte Beginn und Ende angeben.', 'VALIDATION_ERROR', 400);
     }
     if ($droneId <= 0) {
-        sendErrorResponse('Invalid drone ID', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte wähle eine Drohne aus.', 'VALIDATION_ERROR', 400);
     }
     if ($batteryNumber <= 0) {
-        sendErrorResponse('Bitte geben Sie eine gültige Batterienummer ein.', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte eine Akku-Nummer ab 1 angeben.', 'VALIDATION_ERROR', 400);
     }
     
     // Validate dates
     $startTimestamp = strtotime($flightDate);
     $endTimestamp = strtotime($flightEndDate);
     if ($endTimestamp <= $startTimestamp) {
-        sendErrorResponse('Das Enddatum muss nach dem Startdatum liegen.', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Das Ende muss nach dem Beginn liegen.', 'VALIDATION_ERROR', 400);
     }
     
     try {
@@ -339,7 +342,7 @@ function handleCreateFlight($db) {
         $flightId = $db->lastInsertRowID();
         
         // Update pilot's last_flight
-        $stmt = $db->prepare("UPDATE pilots SET last_flight = :flight_date WHERE id = :pilot_id");
+        $stmt = $db->prepare("UPDATE pilots SET last_flight = :flight_date WHERE id = :pilot_id AND (last_flight IS NULL OR last_flight < :flight_date)");
         $stmt->bindValue(':flight_date', $flightDateUTC, SQLITE3_TEXT);
         $stmt->bindValue(':pilot_id', $pilotId, SQLITE3_INTEGER);
         $stmt->execute();
@@ -362,13 +365,118 @@ function handleCreateFlight($db) {
 }
 
 /**
+ * Get the ID of the "Simulator" drone, creating it on first use
+ */
+function getSimulatorDroneId($db) {
+    $id = $db->querySingle("SELECT id FROM drones WHERE drone_name = 'Simulator' COLLATE NOCASE ORDER BY id LIMIT 1");
+    if ($id) {
+        return $id;
+    }
+    $db->exec("INSERT INTO drones (drone_name) VALUES ('Simulator')");
+    return $db->lastInsertRowID();
+}
+
+/**
+ * Create a simulator session (from add_sim_hours.php)
+ * Stores one flight per pilot, so simulator time counts like normal flight time.
+ * battery_number 0 means "no battery". The license lock does not apply to the simulator.
+ */
+function handleCreateSimSession($db) {
+    verifyApiCsrf();
+    $data = getJsonRequest();
+    
+    $startDate = validateDateTime((string)($data['sim_start_date'] ?? ''));
+    $duration = filter_var($data['duration_minutes'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 1440]]);
+    $pilotIds = is_array($data['pilot_ids'] ?? null) ? array_values(array_unique(array_map('intval', $data['pilot_ids']))) : [];
+    $requestId = $data['request_id'] ?? '';
+    
+    // Check for duplicate request
+    checkDuplicateRequest($db, $requestId, 'create_sim');
+    
+    // Validation
+    if ($startDate === false) {
+        sendErrorResponse('Bitte einen gültigen Beginn angeben.', 'VALIDATION_ERROR', 400);
+    }
+    if ($duration === false) {
+        sendErrorResponse('Bitte eine Dauer von 1 bis 1440 Minuten angeben.', 'VALIDATION_ERROR', 400);
+    }
+    if (empty($pilotIds)) {
+        sendErrorResponse('Bitte mindestens einen Piloten auswählen.', 'VALIDATION_ERROR', 400);
+    }
+    
+    $stmt = $db->prepare('SELECT id FROM pilots WHERE id = :pilot_id');
+    foreach ($pilotIds as $pilotId) {
+        $stmt->bindValue(':pilot_id', $pilotId, SQLITE3_INTEGER);
+        if (!$stmt->execute()->fetchArray(SQLITE3_ASSOC)) {
+            sendErrorResponse('Pilot nicht gefunden.', 'PILOT_NOT_FOUND', 404);
+        }
+        if (isPilotDisabled($db, $pilotId)) {
+            sendErrorResponse('Simulatorzeit kann nicht eingetragen werden: Pilot ist deaktiviert.', 'PILOT_DISABLED', 400);
+        }
+    }
+    $stmt->close();
+    
+    try {
+        // Add the duration in UTC, so daylight saving changes do not affect it
+        $startUTC = toUTC($startDate);
+        $end = new DateTime($startUTC, new DateTimeZone('UTC'));
+        $end->modify("+$duration minutes");
+        $endUTC = $end->format('Y-m-d H:i:s');
+        
+        // All pilots or none
+        $db->exec('BEGIN IMMEDIATE TRANSACTION');
+        
+        $droneId = getSimulatorDroneId($db);
+        $insert = $db->prepare('INSERT INTO flights (pilot_id, flight_date, flight_end_date, drone_id, battery_number) VALUES (:pilot_id, :flight_date, :flight_end_date, :drone_id, 0)');
+        $updatePilot = $db->prepare('UPDATE pilots SET last_flight = :flight_date WHERE id = :pilot_id AND (last_flight IS NULL OR last_flight < :flight_date)');
+        
+        $flightIds = [];
+        foreach ($pilotIds as $pilotId) {
+            $insert->bindValue(':pilot_id', $pilotId, SQLITE3_INTEGER);
+            $insert->bindValue(':flight_date', $startUTC, SQLITE3_TEXT);
+            $insert->bindValue(':flight_end_date', $endUTC, SQLITE3_TEXT);
+            $insert->bindValue(':drone_id', $droneId, SQLITE3_INTEGER);
+            $insert->execute();
+            $flightIds[] = $db->lastInsertRowID();
+            
+            $updatePilot->bindValue(':flight_date', $startUTC, SQLITE3_TEXT);
+            $updatePilot->bindValue(':pilot_id', $pilotId, SQLITE3_INTEGER);
+            $updatePilot->execute();
+        }
+        
+        $count = count($pilotIds);
+        $message = "Simulatorzeit für $count " . ($count === 1 ? 'Pilot' : 'Piloten') . ' gespeichert';
+        $response = ['success' => true, 'message' => $message, 'data' => ['flight_ids' => $flightIds]];
+        logRequest($db, $requestId, 'create_sim', $response);
+        
+        $db->exec('COMMIT');
+    } catch (Exception $e) {
+        try {
+            $db->exec('ROLLBACK');
+        } catch (Exception $rollbackException) {
+            // No active transaction
+        }
+        logError("Simulator session create error: " . $e->getMessage(), [
+            'pilot_ids' => $pilotIds,
+            'sim_start_date' => $startDate,
+            'file' => $e->getFile(),
+            'line' => $e->getLine()
+        ]);
+        sendErrorResponse('Fehler beim Speichern der Simulatorzeit.', 'DATABASE_ERROR', 500);
+    }
+    
+    sendSuccessResponse(['flight_ids' => $flightIds], $message);
+}
+
+/**
  * Delete a flight
  */
 function handleDeleteFlight($db, $flightId) {
+    requireAdminOrToken(); // Same rule as in view_flights.php
     verifyApiCsrf();
     
     if ($flightId <= 0) {
-        sendErrorResponse('Invalid flight ID', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Flug nicht gefunden.', 'VALIDATION_ERROR', 400);
     }
     
     try {
@@ -408,22 +516,22 @@ function handleUpdateFlight($db) {
     $batteryNumber = isset($data['battery_number']) ? intval($data['battery_number']) : null;
     
     if ($flightId <= 0) {
-        sendErrorResponse('Invalid flight ID', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Flug nicht gefunden.', 'VALIDATION_ERROR', 400);
     }
     
     if ($flightEndDate === null && $batteryNumber === null) {
-        sendErrorResponse('Bitte geben Sie mindestens ein Feld zum Aktualisieren an.', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte mindestens eine Angabe ändern.', 'VALIDATION_ERROR', 400);
     }
     
     if ($batteryNumber !== null && $batteryNumber <= 0) {
-        sendErrorResponse('Bitte geben Sie eine gültige Batterienummer ein.', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte eine Akku-Nummer ab 1 angeben.', 'VALIDATION_ERROR', 400);
     }
     
     try {
         require_once __DIR__ . '/../includes/utils.php';
         
         // Check if flight exists
-        $stmt = $db->prepare('SELECT id FROM flights WHERE id = :id');
+        $stmt = $db->prepare('SELECT id, flight_date FROM flights WHERE id = :id');
         $stmt->bindValue(':id', $flightId, SQLITE3_INTEGER);
         $result = $stmt->execute()->fetchArray(SQLITE3_ASSOC);
         
@@ -438,6 +546,11 @@ function handleUpdateFlight($db) {
         if ($flightEndDate !== null && $flightEndDate !== '') {
             // Convert from local time to UTC
             $flightEndDateUTC = toUTC($flightEndDate);
+            // The input has no seconds, so compare whole minutes
+            if (substr($flightEndDateUTC, 0, 16) < substr($result['flight_date'], 0, 16)) {
+                sendErrorResponse('Das Ende muss nach dem Beginn liegen.', 'VALIDATION_ERROR', 400);
+            }
+            $flightEndDateUTC = max($flightEndDateUTC, $result['flight_date']);
             $updates[] = 'flight_end_date = :flight_end_date';
             $params[':flight_end_date'] = $flightEndDateUTC;
         }
@@ -538,7 +651,7 @@ function handleGetDashboard($db) {
         
         if ($lockOnInvalid) {
             $hasValidLicense = false;
-            $currentDate = new DateTime('now', new DateTimeZone('UTC'));
+            $currentDate = getLicenseReferenceDate();
             
             // Check A1/A3 license
             if (!empty($row['a1_a3_license_valid_until'])) {

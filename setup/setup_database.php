@@ -4,18 +4,30 @@ require_once __DIR__ . '/../includes/utils.php';
 
 $dbPath = getDatabasePath();
 
+// Without login, this script may only create a new database
+if (file_exists($dbPath)) {
+    require_once __DIR__ . '/../includes/auth.php';
+    $checkDb = new SQLite3($dbPath);
+    $isInstalled = $checkDb->querySingle("SELECT name FROM sqlite_master WHERE type='table' AND name='pilots'");
+    $checkDb->close();
+    if ($isInstalled && !(isAuthenticated() && isAdmin())) {
+        http_response_code(403);
+        die('Die Datenbank ist bereits eingerichtet. Bitte als Admin anmelden.');
+    }
+}
+
 $dbDir = dirname($dbPath);
 if (!is_dir($dbDir)) {
     if (!@mkdir($dbDir, 0755, true)) {
         $error = "FEHLER: Das Verzeichnis für die Datenbank konnte nicht erstellt werden.\n\n";
         $error .= "Pfad: " . htmlspecialchars($dbDir) . "\n\n";
         $error .= "LÖSUNG:\n";
-        $error .= "1. Erstellen Sie das Verzeichnis manuell:\n";
+        $error .= "1. Lege das Verzeichnis von Hand an:\n";
         $error .= "   sudo mkdir -p " . htmlspecialchars($dbDir) . "\n\n";
-        $error .= "2. Setzen Sie die Berechtigungen:\n";
+        $error .= "2. Setze die Berechtigungen:\n";
         $error .= "   sudo chown -R www-data:www-data " . htmlspecialchars($dbDir) . "\n";
         $error .= "   sudo chmod -R 755 " . htmlspecialchars($dbDir) . "\n\n";
-        $error .= "Hinweis: Ersetzen Sie 'www-data' durch den Benutzer Ihres Webservers\n";
+        $error .= "Hinweis: Ersetze 'www-data' durch den Benutzer deines Webservers\n";
         $error .= "(z.B. 'apache', 'nginx', 'httpd' oder 'www-data').\n";
         die("<pre>" . $error . "</pre>");
     }
@@ -26,15 +38,16 @@ if (!is_writable($dbDir)) {
     $error = "FEHLER: Das Verzeichnis für die Datenbank ist nicht beschreibbar.\n\n";
     $error .= "Pfad: " . htmlspecialchars($dbDir) . "\n\n";
     $error .= "LÖSUNG:\n";
-    $error .= "Setzen Sie Schreibrechte für das Verzeichnis:\n";
+    $error .= "Setze Schreibrechte für das Verzeichnis:\n";
     $error .= "   sudo chown -R www-data:www-data " . htmlspecialchars($dbDir) . "\n";
     $error .= "   sudo chmod -R 755 " . htmlspecialchars($dbDir) . "\n\n";
-    $error .= "Hinweis: Ersetzen Sie 'www-data' durch den Benutzer Ihres Webservers.\n";
+    $error .= "Hinweis: Ersetze 'www-data' durch den Benutzer deines Webservers.\n";
     die("<pre>" . $error . "</pre>");
 }
 
 try {
     $db = new SQLite3($dbPath);
+    $db->busyTimeout(5000);
 } catch (Exception $e) {
     $error = "FEHLER: Die Datenbankdatei konnte nicht erstellt/geöffnet werden.\n\n";
     $error .= "Pfad: " . htmlspecialchars($dbPath) . "\n\n";
@@ -43,15 +56,15 @@ try {
     $error .= "2. Das Verzeichnis existiert nicht\n";
     $error .= "3. Der Webserver-Benutzer hat keine Schreibrechte\n\n";
     $error .= "LÖSUNG:\n";
-    $error .= "1. Stellen Sie sicher, dass das Verzeichnis existiert:\n";
+    $error .= "1. Prüfe, ob das Verzeichnis existiert:\n";
     $error .= "   sudo mkdir -p " . htmlspecialchars($dbDir) . "\n\n";
-    $error .= "2. Setzen Sie die Berechtigungen:\n";
+    $error .= "2. Setze die Berechtigungen:\n";
     $error .= "   sudo chown -R www-data:www-data " . htmlspecialchars($dbDir) . "\n";
     $error .= "   sudo chmod -R 755 " . htmlspecialchars($dbDir) . "\n\n";
-    $error .= "3. Falls die Datei bereits existiert, prüfen Sie deren Berechtigungen:\n";
+    $error .= "3. Falls die Datei bereits existiert, prüfe ihre Berechtigungen:\n";
     $error .= "   sudo chown www-data:www-data " . htmlspecialchars($dbPath) . "\n";
     $error .= "   sudo chmod 644 " . htmlspecialchars($dbPath) . "\n\n";
-    $error .= "Hinweis: Ersetzen Sie 'www-data' durch den Benutzer Ihres Webservers\n";
+    $error .= "Hinweis: Ersetze 'www-data' durch den Benutzer deines Webservers\n";
     $error .= "(z.B. 'apache', 'nginx', 'httpd' oder 'www-data').\n\n";
     $error .= "Original-Fehlermeldung: " . htmlspecialchars($e->getMessage()) . "\n";
     die("<pre>" . $error . "</pre>");
@@ -65,11 +78,23 @@ try {
     die("<pre>" . $error . "</pre>");
 }
 
+// Only a new database gets the complete schema below. In an existing one, the CREATE TABLE
+// statements leave old tables unchanged, so its pending migrations must stay pending.
+$isNewDatabase = !$db->querySingle("SELECT name FROM sqlite_master WHERE type='table' AND name='pilots'");
+
+// This file must create the same schema as all migrations together.
+// When adding a migration, add its changes here too.
 $db->exec('CREATE TABLE IF NOT EXISTS pilots (
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL,
     minutes_of_flights_needed INTEGER NOT NULL DEFAULT 45,
-    last_flight DATE
+    last_flight DATE,
+    a1_a3_license_id TEXT,
+    a1_a3_license_valid_until DATE,
+    a2_license_id TEXT,
+    a2_license_valid_until DATE,
+    lock_on_invalid_license INTEGER NOT NULL DEFAULT 0,
+    disabled INTEGER NOT NULL DEFAULT 0
 )');
 
 
@@ -174,10 +199,38 @@ $db->exec('CREATE TABLE IF NOT EXISTS request_log (
 $db->exec('CREATE INDEX IF NOT EXISTS idx_request_log_request_id ON request_log(request_id)');
 $db->exec('CREATE INDEX IF NOT EXISTS idx_request_log_expires ON request_log(expires_at)');
 
-// Mark all existing migrations as executed since we've created everything during setup
+// Create documents table (from migration 005)
+$db->exec('CREATE TABLE IF NOT EXISTS documents (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    filename TEXT NOT NULL,
+    original_filename TEXT NOT NULL,
+    file_path TEXT NOT NULL,
+    file_size INTEGER NOT NULL,
+    uploaded_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    uploaded_by INTEGER DEFAULT 1,
+    description TEXT
+)');
+
+$db->exec('CREATE INDEX IF NOT EXISTS idx_documents_uploaded_at ON documents(uploaded_at DESC)');
+
+// Create api_tokens table (from migration 006)
+$db->exec('CREATE TABLE IF NOT EXISTS api_tokens (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    token TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    last_used_at DATETIME,
+    expires_at DATETIME,
+    is_active INTEGER DEFAULT 1
+)');
+
+$db->exec('CREATE INDEX IF NOT EXISTS idx_api_tokens_token ON api_tokens(token)');
+$db->exec('CREATE INDEX IF NOT EXISTS idx_api_tokens_active ON api_tokens(is_active)');
+
+// Mark all migrations as executed, since a new database already has the complete schema
 // This ensures fresh installs don't show pending migrations
 require_once __DIR__ . '/../includes/migration_runner.php';
-$migrationFiles = getMigrationFiles();
+$migrationFiles = $isNewDatabase ? getMigrationFiles() : [];
 foreach ($migrationFiles as $migrationFile) {
     $migrationName = $migrationFile['name'];
     // Check if already marked as executed
@@ -200,9 +253,7 @@ foreach ($migrationFiles as $migrationFile) {
 require_once __DIR__ . '/../includes/version.php';
 sendInstallTrackingWebhook(GITHUB_REPO_NAME, (string) APP_VERSION);
 
-echo "Database setup completed successfully! Redirecting...";
-
 $redirect = isset($_GET['from_admin']) ? '../pages/admin.php?success=db_neu_erstellt' : '../index.php';
-header("Refresh: 2; url=" . $redirect);
+header('Location: ' . $redirect);
 exit;
 ?>

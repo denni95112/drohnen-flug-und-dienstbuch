@@ -12,16 +12,24 @@ function generateRequestId() {
 }
 
 // Show message
+let messageTimer = null;
 function showMessage(message, type = 'success') {
+    hideMessages();
     const container = document.getElementById(type === 'success' ? 'success-container' : 'error-container');
-    if (container) {
-        container.textContent = message;
-        container.style.display = 'block';
-        setTimeout(() => {
-            container.style.display = 'none';
-        }, 5000);
-    }
+    container.textContent = message;
+    container.style.display = 'block';
+    // Errors stay until the next attempt
+    if (type === 'success') messageTimer = setTimeout(hideMessages, 5000);
 }
+
+function hideMessages() {
+    clearTimeout(messageTimer);
+    document.getElementById('error-container').style.display = 'none';
+    document.getElementById('success-container').style.display = 'none';
+}
+
+// The end takes over the start until it is entered by hand
+let endFollowsStart = true;
 
 // Fetch locations by date
 async function fetchLocationsByDate(flightDate) {
@@ -39,7 +47,7 @@ async function fetchLocationsByDate(flightDate) {
         
         const locationSelect = document.getElementById('location_id');
         if (locationSelect && data.success) {
-            locationSelect.innerHTML = '<option value="">Bitte wählen</option>';
+            locationSelect.innerHTML = '<option value="">Kein Standort</option>';
             data.data.locations.forEach(location => {
                 const option = document.createElement('option');
                 option.value = location.id;
@@ -65,25 +73,26 @@ async function submitFlight(e) {
     
     // Validation
     if (!pilotId || !flightDate || !flightEndDate || !droneId || !batteryNumber) {
-        showMessage('Bitte füllen Sie alle erforderlichen Felder aus.', 'error');
+        showMessage('Bitte Pilot, Beginn, Ende, Drohne und Akku-Nummer angeben.', 'error');
         return;
     }
     
     if (parseInt(batteryNumber) <= 0) {
-        showMessage('Bitte geben Sie eine gültige Batterienummer ein.', 'error');
+        showMessage('Bitte eine Akku-Nummer ab 1 angeben.', 'error');
         return;
     }
     
     if (new Date(flightEndDate) <= new Date(flightDate)) {
-        showMessage('Das Enddatum muss nach dem Startdatum liegen.', 'error');
+        showMessage('Das Ende muss nach dem Beginn liegen.', 'error');
         return;
     }
     
+    hideMessages();
     const requestId = generateRequestId();
     const submitBtn = document.querySelector('#add-flight-form button[type="submit"]');
     const originalText = submitBtn.textContent;
     submitBtn.disabled = true;
-    submitBtn.textContent = 'Wird eingetragen...';
+    submitBtn.textContent = 'Wird eingetragen…';
     
     try {
         const basePath = window.basePath || '';
@@ -107,16 +116,17 @@ async function submitFlight(e) {
         const data = await response.json();
         
         if (data.success) {
-            showMessage('Flug erfolgreich eingetragen!', 'success');
+            showMessage('Flug eingetragen', 'success');
             // Reset form
             document.getElementById('add-flight-form').reset();
-            document.getElementById('location_id').innerHTML = '<option value="">Bitte wählen</option>';
+            document.getElementById('location_id').innerHTML = '<option value="">Kein Standort</option>';
+            endFollowsStart = true;
         } else {
-            showMessage(data.error || 'Fehler beim Eintragen des Flugs.', 'error');
+            showMessage(data.error || 'Der Flug konnte nicht eingetragen werden.', 'error');
         }
     } catch (error) {
         console.error('Error submitting flight:', error);
-        showMessage('Fehler beim Eintragen des Flugs: ' + error.message, 'error');
+        showMessage('Keine Verbindung zum Server. Der Flug wurde nicht eingetragen.', 'error');
     } finally {
         submitBtn.disabled = false;
         submitBtn.textContent = originalText;
@@ -133,7 +143,8 @@ async function loadPilots() {
         const response = await fetch(`${basePath}api/pilots.php?action=list`);
         const data = await response.json();
         
-        if (data.success && pilotSelect) {
+        if (!data.success) throw new Error(data.error);
+        if (pilotSelect) {
             pilotSelect.innerHTML = '<option value="">Bitte wählen</option>';
             data.data.pilots.forEach(pilot => {
                 const option = document.createElement('option');
@@ -144,7 +155,7 @@ async function loadPilots() {
         }
     } catch (error) {
         console.error('Error loading pilots:', error);
-        pilotSelect.innerHTML = '<option value="">Fehler beim Laden</option>';
+        pilotSelect.innerHTML = '<option value="">Laden fehlgeschlagen, bitte Seite neu laden</option>';
     }
 }
 
@@ -158,7 +169,8 @@ async function loadDrones() {
         const response = await fetch(`${basePath}api/drones.php?action=list`);
         const data = await response.json();
         
-        if (data.success && droneSelect) {
+        if (!data.success) throw new Error(data.error);
+        if (droneSelect) {
             droneSelect.innerHTML = '<option value="">Bitte wählen</option>';
             data.data.drones.forEach(drone => {
                 const option = document.createElement('option');
@@ -169,13 +181,14 @@ async function loadDrones() {
         }
     } catch (error) {
         console.error('Error loading drones:', error);
-        droneSelect.innerHTML = '<option value="">Fehler beim Laden</option>';
+        droneSelect.innerHTML = '<option value="">Laden fehlgeschlagen, bitte Seite neu laden</option>';
     }
 }
 
 // Initialize
 document.addEventListener('DOMContentLoaded', function() {
     const flightDateInput = document.getElementById('flight_date');
+    const flightEndInput = document.getElementById('flight_end_date');
     const form = document.getElementById('add-flight-form');
     
     // Load pilots and drones on page load
@@ -186,7 +199,10 @@ document.addEventListener('DOMContentLoaded', function() {
     if (flightDateInput) {
         flightDateInput.addEventListener('change', function() {
             fetchLocationsByDate(flightDateInput.value);
+            // Saves entering the date twice
+            if (endFollowsStart) flightEndInput.value = flightDateInput.value;
         });
+        flightEndInput.addEventListener('input', () => { endFollowsStart = false; });
     }
     
     // Handle form submission

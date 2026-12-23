@@ -6,6 +6,34 @@
 
 $changelog = [
     [
+        'version' => '1.1.9',
+        'date' => '2026-12-23',
+        'changes' => [
+            'Flüge und Dienste können auch über die API nur noch von Admins oder mit API-Token gelöscht werden',
+            'Nach einer Änderung des Anmelde-Passworts werden alle anderen Anmeldungen beendet',
+            'Updates werden nur noch über geprüfte TLS-Verbindungen geladen',
+        ],
+        'bugfixes' => [
+            'Updater löschte die Datenbank, wenn sie im Programmordner lag, und das eigene Backup',
+            'Setup war nach der Installation weiterhin ohne Anmeldung nutzbar',
+            'Sperre nach zu vielen falschen Passwörtern griff nie',
+            'Datenbank, Konfiguration und Logs sind unter Apache nicht mehr direkt abrufbar',
+            'Neuinstallation: Spalten für Fernpilotenscheine und deaktivierte Piloten sowie die Dokumente fehlten (bitte „Datenbank-Update“ ausführen)',
+            'Piloten mit Apostroph im Namen konnten nicht bearbeitet werden',
+            'Dienstbuch: Dienste mit deaktivierten Piloten bearbeitbar, Fehlermeldungen sichtbar, Jahresfilter in Ortszeit',
+            'API-Tokens funktionieren auch unter Apache',
+            'Gleichzeitige Zugriffe führten zu „database is locked“',
+            'Verständliche Meldung, wenn Piloten, Drohnen oder Standorte wegen vorhandener Flüge nicht gelöscht werden können',
+            'Installierte App zeigte die Anmeldeseite trotz bestehender Anmeldung',
+            'Lange Wartezeiten ohne Internetverbindung',
+            'Fernpilotenschein galt am letzten Gültigkeitstag schon als abgelaufen',
+        ],
+        'new_features' => [
+            'Neues Design für beide Apps: gleiche Navigation, helle und dunkle Ansicht, große Schaltflächen, gut am Handy bedienbar',
+            'Simulator Stunden: gemeinsame Simulatorzeit für mehrere Piloten, zählt als Flugzeit',
+        ]
+    ],
+    [
         'version' => '1.1.8',
         'date' => '2026-05-12',
         'changes' => [

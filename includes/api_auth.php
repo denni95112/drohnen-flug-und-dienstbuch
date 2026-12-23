@@ -16,6 +16,16 @@ function verifyApiToken(): ?array {
     // Get Authorization header
     $authHeader = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
     
+    // Apache does not pass this header to $_SERVER
+    if ($authHeader === '' && function_exists('getallheaders')) {
+        foreach (getallheaders() as $name => $value) {
+            if (strcasecmp($name, 'Authorization') === 0) {
+                $authHeader = $value;
+                break;
+            }
+        }
+    }
+    
     if (empty($authHeader)) {
         return null;
     }
@@ -37,6 +47,7 @@ function verifyApiToken(): ?array {
     try {
         $dbPath = getDatabasePath();
         $db = new SQLite3($dbPath);
+        $db->busyTimeout(5000);
         $db->enableExceptions(true);
         
         // Check if table exists (might not exist before migration)
@@ -53,6 +64,7 @@ function verifyApiToken(): ?array {
         $stmt->bindValue(':token', $tokenHash, SQLITE3_TEXT);
         $result = $stmt->execute();
         $row = $result->fetchArray(SQLITE3_ASSOC);
+        $result->finalize(); // Release the read lock before the update below
         
         if (!$row) {
             return null;
@@ -60,9 +72,8 @@ function verifyApiToken(): ?array {
         
         // Check expiration
         if (!empty($row['expires_at'])) {
-            $expiresAt = new DateTime($row['expires_at']);
-            $now = new DateTime('now');
-            if ($expiresAt < $now) {
+            // expires_at is entered and stored in the configured local time
+            if ($row['expires_at'] < toLocalTime(getCurrentUTC())) {
                 return null; // Token expired
             }
         }
@@ -70,7 +81,12 @@ function verifyApiToken(): ?array {
         // Update last_used_at
         $updateStmt = $db->prepare('UPDATE api_tokens SET last_used_at = datetime("now") WHERE id = :id');
         $updateStmt->bindValue(':id', $row['id'], SQLITE3_INTEGER);
-        $updateStmt->execute();
+        try {
+            $updateStmt->execute();
+        } catch (Exception $e) {
+            // Only informational: a busy database must not reject a valid token
+            error_log("API token last_used_at not updated: " . $e->getMessage());
+        }
         
         // Convert is_active to boolean
         $row['is_active'] = (int)$row['is_active'] === 1;
@@ -98,6 +114,7 @@ function createApiToken(string $name, ?string $expiresAt = null): array {
     try {
         $dbPath = getDatabasePath();
         $db = new SQLite3($dbPath);
+        $db->busyTimeout(5000);
         $db->enableExceptions(true);
         
         // Ensure table exists (might not exist before migration)
@@ -156,6 +173,7 @@ function revokeApiToken(int $tokenId): bool {
     try {
         $dbPath = getDatabasePath();
         $db = new SQLite3($dbPath);
+        $db->busyTimeout(5000);
         $db->enableExceptions(true);
         
         $stmt = $db->prepare('UPDATE api_tokens SET is_active = 0 WHERE id = :id');
@@ -179,6 +197,7 @@ function listApiTokens(): array {
     try {
         $dbPath = getDatabasePath();
         $db = new SQLite3($dbPath);
+        $db->busyTimeout(5000);
         $db->enableExceptions(true);
         
         // Check if table exists
@@ -200,6 +219,8 @@ function listApiTokens(): array {
             // Mask token (show first 8 chars of hash for identification)
             // We don't store plain tokens, so we can't show the actual token
             // Instead, we'll show a masked version based on the hash
+            $row['created_at'] = toLocalTime($row['created_at']);
+            $row['last_used_at'] = $row['last_used_at'] ? toLocalTime($row['last_used_at']) : null;
             $row['token_mask'] = substr($row['name'], 0, 8) . '...';
             
             $tokens[] = $row;
@@ -223,6 +244,7 @@ function getApiTokenById(int $tokenId): ?array {
     try {
         $dbPath = getDatabasePath();
         $db = new SQLite3($dbPath);
+        $db->busyTimeout(5000);
         $db->enableExceptions(true);
         
         $stmt = $db->prepare('SELECT id, name, created_at, last_used_at, expires_at, is_active 

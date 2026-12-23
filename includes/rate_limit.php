@@ -23,6 +23,7 @@ function checkRateLimit($action = 'login', $maxAttempts = 5, $timeWindow = 900) 
         require_once __DIR__ . '/utils.php';
         $dbPath = getDatabasePath();
         $db = new SQLite3($dbPath);
+        $db->busyTimeout(5000);
         $db->enableExceptions(true);
         
         // Ensure rate_limits table exists
@@ -37,7 +38,8 @@ function checkRateLimit($action = 'login', $maxAttempts = 5, $timeWindow = 900) 
             UNIQUE(ip_address, action)
         )');
         
-        $db->exec('DELETE FROM rate_limits WHERE last_attempt < datetime("now", "-' . ($timeWindow * 2) . ' seconds")');
+        // Keep rows that are still blocked. All times in this table are UTC.
+        $db->exec('DELETE FROM rate_limits WHERE last_attempt < datetime("now", "-' . ($timeWindow * 2) . ' seconds") AND (blocked_until IS NULL OR blocked_until < datetime("now"))');
         
         $stmt = $db->prepare('SELECT attempts, first_attempt, blocked_until FROM rate_limits WHERE ip_address = :ip AND action = :action');
         $stmt->bindValue(':ip', $ip, SQLITE3_TEXT);
@@ -45,13 +47,13 @@ function checkRateLimit($action = 'login', $maxAttempts = 5, $timeWindow = 900) 
         $result = $stmt->execute()->fetchArray(SQLITE3_ASSOC);
         
         if ($result) {
-            if ($result['blocked_until'] && strtotime($result['blocked_until']) > time()) {
+            if ($result['blocked_until'] && strtotime($result['blocked_until'] . ' UTC') > time()) {
                 return true;
             }
             
-            $firstAttempt = strtotime($result['first_attempt']);
+            $firstAttempt = strtotime($result['first_attempt'] . ' UTC');
             if (time() - $firstAttempt > $timeWindow) {
-                $stmt = $db->prepare('UPDATE rate_limits SET attempts = 1, first_attempt = datetime("now"), last_attempt = datetime("now"), blocked_until = NULL WHERE ip_address = :ip AND action = :action');
+                $stmt = $db->prepare('UPDATE rate_limits SET attempts = 0, first_attempt = datetime("now"), last_attempt = datetime("now"), blocked_until = NULL WHERE ip_address = :ip AND action = :action');
                 $stmt->bindValue(':ip', $ip, SQLITE3_TEXT);
                 $stmt->bindValue(':action', $action, SQLITE3_TEXT);
                 $stmt->execute();
@@ -60,7 +62,7 @@ function checkRateLimit($action = 'login', $maxAttempts = 5, $timeWindow = 900) 
             
             if ($result['attempts'] >= $maxAttempts) {
                 $blockDuration = min(15 * 60 * $result['attempts'], 2 * 60 * 60);
-                $blockedUntil = date('Y-m-d H:i:s', time() + $blockDuration);
+                $blockedUntil = gmdate('Y-m-d H:i:s', time() + $blockDuration);
                 
                 $stmt = $db->prepare('UPDATE rate_limits SET blocked_until = :blocked_until WHERE ip_address = :ip AND action = :action');
                 $stmt->bindValue(':blocked_until', $blockedUntil, SQLITE3_TEXT);
@@ -90,6 +92,7 @@ function recordFailedAttempt($action = 'login') {
         require_once __DIR__ . '/utils.php';
         $dbPath = getDatabasePath();
         $db = new SQLite3($dbPath);
+        $db->busyTimeout(5000);
         $db->enableExceptions(true);
         
         // Ensure rate_limits table exists
@@ -128,6 +131,7 @@ function clearRateLimit($action = 'login') {
         require_once __DIR__ . '/utils.php';
         $dbPath = getDatabasePath();
         $db = new SQLite3($dbPath);
+        $db->busyTimeout(5000);
         $db->enableExceptions(true);
         $stmt = $db->prepare('DELETE FROM rate_limits WHERE ip_address = :ip AND action = :action');
         $stmt->bindValue(':ip', $ip, SQLITE3_TEXT);

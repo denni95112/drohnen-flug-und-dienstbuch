@@ -58,14 +58,13 @@ function requireApiAuth() {
         if (session_status() === PHP_SESSION_NONE) {
             session_start();
         }
-        $_SESSION['api_authenticated_via_token'] = true;
-        $_SESSION['api_token_id'] = $tokenInfo['id'];
+        $GLOBALS['api_request_via_token'] = true;
         return; // Token auth successful
     }
     
     // Fall back to session authentication
     if (!isAuthenticated()) {
-        sendErrorResponse('Authentication required', 'AUTHENTICATION_ERROR', 401);
+        sendErrorResponse('Du bist nicht mehr angemeldet. Lade die Seite neu und melde dich an.', 'AUTHENTICATION_ERROR', 401);
     }
 }
 
@@ -75,7 +74,23 @@ function requireApiAuth() {
 function requireApiAdmin() {
     requireApiAuth();
     if (!isAdmin()) {
-        sendErrorResponse('Admin privileges required', 'AUTHORIZATION_ERROR', 403);
+        sendErrorResponse('Dafür musst du als Admin angemeldet sein.', 'AUTHORIZATION_ERROR', 403);
+    }
+}
+
+/**
+ * True if this request (not just an earlier one in the same session) used a valid API token
+ */
+function isTokenRequest(): bool {
+    return !empty($GLOBALS['api_request_via_token']);
+}
+
+/**
+ * Require admin for session logins. API tokens are created by an admin and keep full access.
+ */
+function requireAdminOrToken(): void {
+    if (!isTokenRequest() && !isAdmin()) {
+        sendErrorResponse('Nur Administratoren dürfen diese Aktion ausführen.', 'AUTHORIZATION_ERROR', 403);
     }
 }
 
@@ -85,7 +100,7 @@ function requireApiAdmin() {
  */
 function verifyApiCsrf() {
     // Skip CSRF for token-authenticated requests
-    if (session_status() !== PHP_SESSION_NONE && isset($_SESSION['api_authenticated_via_token']) && $_SESSION['api_authenticated_via_token'] === true) {
+    if (isTokenRequest()) {
         return; // Token auth doesn't need CSRF
     }
     
@@ -97,7 +112,7 @@ function verifyApiCsrf() {
     }
     
     if (!isset($_SESSION['csrf_token']) || !hash_equals($_SESSION['csrf_token'], $token)) {
-        sendErrorResponse('CSRF token validation failed', 'CSRF_ERROR', 403);
+        sendErrorResponse('Die Seite ist nicht mehr aktuell. Lade sie neu und versuche es noch einmal.', 'CSRF_ERROR', 403);
     }
 }
 
@@ -208,8 +223,7 @@ function initApiEndpoint($requireAuth = true, $requireAdmin = false, $allowToken
             $tokenInfo = verifyApiToken();
             if ($tokenInfo !== null) {
                 // Token is valid, set API context
-                $_SESSION['api_authenticated_via_token'] = true;
-                $_SESSION['api_token_id'] = $tokenInfo['id'];
+                $GLOBALS['api_request_via_token'] = true;
                 // Token auth doesn't require admin check (tokens have full API access)
                 // Clear output and set headers
                 ob_clean();
@@ -232,6 +246,17 @@ function initApiEndpoint($requireAuth = true, $requireAdmin = false, $allowToken
     
     // Set JSON header
     header('Content-Type: application/json; charset=utf-8');
+}
+
+/**
+ * Stop with a clear message if flights still use a record that should be deleted
+ * @param string $column Column in flights: pilot_id, drone_id or flight_location_id
+ */
+function ensureNoFlights(SQLite3 $db, string $column, int $id, string $message): void {
+    $count = (int)$db->querySingle("SELECT COUNT(*) FROM flights WHERE $column = $id");
+    if ($count > 0) {
+        sendErrorResponse($message . " ($count " . ($count === 1 ? 'Flug' : 'Flüge') . ')', 'IN_USE', 409);
+    }
 }
 
 /**

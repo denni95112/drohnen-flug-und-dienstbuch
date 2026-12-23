@@ -11,6 +11,7 @@ initApiEndpoint(true, false);
 
 $dbPath = getDatabasePath();
 $db = new SQLite3($dbPath);
+$db->busyTimeout(5000);
 $db->enableExceptions(true);
 $db->exec('PRAGMA foreign_keys = ON');
 
@@ -58,7 +59,7 @@ function handleCreateDrone($db) {
     checkDuplicateRequest($db, $requestId, 'create_drone');
     
     if (empty($droneName)) {
-        sendErrorResponse('Bitte geben Sie einen Namen für die Drohne ein.', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte gib einen Namen für die Drohne ein.', 'VALIDATION_ERROR', 400);
     }
     
     try {
@@ -94,10 +95,12 @@ function handleDeleteDrone($db, $droneId) {
     verifyApiCsrf();
     
     if ($droneId <= 0) {
-        sendErrorResponse('Invalid drone ID', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte wähle eine Drohne aus.', 'VALIDATION_ERROR', 400);
     }
     
     try {
+        ensureNoFlights($db, 'drone_id', $droneId, 'Drohne kann nicht gelöscht werden, weil Flüge eingetragen sind.');
+        
         $stmt = $db->prepare('DELETE FROM drones WHERE id = :id');
         $stmt->bindValue(':id', $droneId, SQLITE3_INTEGER);
         

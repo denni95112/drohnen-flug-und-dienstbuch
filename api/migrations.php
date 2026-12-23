@@ -21,6 +21,7 @@ if ($method === 'POST' && $action === 'run') {
 
 $dbPath = getDatabasePath();
 $db = new SQLite3($dbPath);
+$db->busyTimeout(5000);
 $db->enableExceptions(true);
 $db->exec('PRAGMA foreign_keys = ON');
 
@@ -93,12 +94,12 @@ function handleRunMigration($db) {
     $migrationName = $data['migration_name'] ?? '';
     
     if (empty($migrationName)) {
-        sendErrorResponse('Migration name is required', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Es ist kein Datenbank-Update angegeben.', 'VALIDATION_ERROR', 400);
     }
     
     // Validate migration name (prevent path traversal)
     if (preg_match('/[^a-zA-Z0-9_]/', $migrationName)) {
-        sendErrorResponse('Invalid migration name', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Dieses Datenbank-Update gibt es nicht.', 'VALIDATION_ERROR', 400);
     }
     
     // Find migration file
@@ -112,7 +113,7 @@ function handleRunMigration($db) {
     }
     
     if (!$migrationFile) {
-        sendErrorResponse('Migration not found', 'MIGRATION_NOT_FOUND', 404);
+        sendErrorResponse('Dieses Datenbank-Update gibt es nicht.', 'MIGRATION_NOT_FOUND', 404);
     }
     
     // Get current user (for logging)

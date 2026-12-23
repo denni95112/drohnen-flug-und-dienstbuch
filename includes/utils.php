@@ -151,6 +151,7 @@ function getDB(): SQLite3 {
         throw new Exception('Database file not found: ' . $dbPath);
     }
     $db = new SQLite3($dbPath);
+    $db->busyTimeout(5000);
     $db->enableExceptions(true);
     $db->exec('PRAGMA foreign_keys = ON');
     return $db;
@@ -181,20 +182,13 @@ function checkGitHubVersion(string $currentVersion, string $owner, string $repo)
     $cacheFile = __DIR__ . '/../logs/github_version_cache.json';
     $cacheTime = 3600;
     
-    // Check if debug mode is enabled (for SSL verification)
-    $configFile = __DIR__ . '/../config/config.php';
-    $debugMode = false;
-    if (file_exists($configFile)) {
-        $config = @include $configFile;
-        if (is_array($config) && isset($config['debugMode'])) {
-            $debugMode = $config['debugMode'] === true;
-        }
-    }
-    
     // Check cache, but validate that cached data is still relevant
     if (file_exists($cacheFile)) {
         $cache = json_decode(file_get_contents($cacheFile), true);
-        if ($cache && isset($cache['timestamp']) && (time() - $cache['timestamp']) < $cacheTime) {
+        if (!empty($cache['failed']) && (time() - $cache['timestamp']) < 600) {
+            return $cache['data'] ?? null;
+        }
+        if ($cache && empty($cache['failed']) && isset($cache['timestamp']) && (time() - $cache['timestamp']) < $cacheTime) {
             // Validate cached data: if current version changed, invalidate cache
             if (isset($cache['data']['version']) && isset($cache['data']['available'])) {
                 // Re-validate the availability based on current version
@@ -230,27 +224,21 @@ function checkGitHubVersion(string $currentVersion, string $owner, string $repo)
             'Accept: application/vnd.github.v3+json'
         ]);
         curl_setopt($ch, CURLOPT_TIMEOUT, 10);
-        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 2);
         
-        // Use debug mode setting for SSL verification
-        if ($debugMode) {
-            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-            curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
-        } else {
-            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
-            curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
-            
-            // Try to use system CA bundle if available
-            $caBundlePaths = [
-                __DIR__ . '/../cacert.pem',
-                ini_get('curl.cainfo'),
-                getenv('SSL_CERT_FILE')
-            ];
-            foreach ($caBundlePaths as $caPath) {
-                if ($caPath && file_exists($caPath)) {
-                    curl_setopt($ch, CURLOPT_CAINFO, $caPath);
-                    break;
-                }
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
+        
+        // Try to use system CA bundle if available
+        $caBundlePaths = [
+            __DIR__ . '/../cacert.pem',
+            ini_get('curl.cainfo'),
+            getenv('SSL_CERT_FILE')
+        ];
+        foreach ($caBundlePaths as $caPath) {
+            if ($caPath && file_exists($caPath)) {
+                curl_setopt($ch, CURLOPT_CAINFO, $caPath);
+                break;
             }
         }
         
@@ -259,29 +247,6 @@ function checkGitHubVersion(string $currentVersion, string $owner, string $repo)
         $curlError = curl_error($ch);
         $curlErrno = curl_errno($ch);
         curl_close($ch);
-        
-        // If SSL verification failed and not in debug mode, try again without verification
-        if (!$debugMode && ($httpCode === 0 || $httpCode !== 200) && 
-            ($curlErrno === CURLE_SSL_CACERT || $curlErrno === CURLE_SSL_PEER_CERTIFICATE || 
-             strpos($curlError, 'SSL') !== false || strpos($curlError, 'certificate') !== false)) {
-            $ch = curl_init();
-            curl_setopt($ch, CURLOPT_URL, $url);
-            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-            curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-            curl_setopt($ch, CURLOPT_HTTPHEADER, [
-                'User-Agent: Drohnen-Flug-und-Dienstbuch',
-                'Accept: application/vnd.github.v3+json'
-            ]);
-            curl_setopt($ch, CURLOPT_TIMEOUT, 10);
-            curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
-            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-            curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
-            
-            $response = curl_exec($ch);
-            $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            $curlError = curl_error($ch);
-            curl_close($ch);
-        }
     } elseif (ini_get('allow_url_fopen')) {
         $context = stream_context_create([
             'http' => [
@@ -293,8 +258,8 @@ function checkGitHubVersion(string $currentVersion, string $owner, string $repo)
                 'timeout' => 10
             ],
             'ssl' => [
-                'verify_peer' => !$debugMode,
-                'verify_peer_name' => !$debugMode
+                'verify_peer' => true,
+                'verify_peer_name' => true
             ]
         ]);
         
@@ -306,13 +271,18 @@ function checkGitHubVersion(string $currentVersion, string $owner, string $repo)
     
     if ($httpCode !== 200 || !$response) {
         // On error, return cached data if available (even if expired)
-        if (file_exists($cacheFile)) {
-            $cache = json_decode(file_get_contents($cacheFile), true);
-            if ($cache && isset($cache['data'])) {
-                return $cache['data'];
-            }
+        $cache = file_exists($cacheFile) ? json_decode(file_get_contents($cacheFile), true) : null;
+        $data = $cache['data'] ?? null;
+        // Without internet, each page would wait for the timeout again. Retry in 10 minutes.
+        if (!is_dir(dirname($cacheFile))) {
+            @mkdir(dirname($cacheFile), 0755, true);
         }
-        return null;
+        @file_put_contents($cacheFile, json_encode([
+            'timestamp' => time(),
+            'failed' => true,
+            'data' => $data
+        ]));
+        return $data;
     }
     
     $releases = json_decode($response, true);
@@ -455,6 +425,21 @@ function toLocalTime(?string $utcTime, string $format = 'Y-m-d H:i:s'): string {
 }
 
 /**
+ * Today at midnight, for comparing with license dates. A license is still valid on its last day.
+ */
+function getLicenseReferenceDate(): DateTime {
+    return new DateTime(toLocalTime(getCurrentUTC(), 'Y-m-d'), new DateTimeZone('UTC'));
+}
+
+/**
+ * Get the UTC range of a calendar year in local time
+ * @return array [start, end), both in 'Y-m-d H:i:s' format
+ */
+function getYearRangeUTC(int $year): array {
+    return [toUTC(sprintf('%04d-01-01 00:00:00', $year)), toUTC(sprintf('%04d-01-01 00:00:00', $year + 1))];
+}
+
+/**
  * Convert datetime from UTC to local timezone for datetime-local input
  * @param string|null $utcTime UTC datetime string (format: 'Y-m-d H:i:s')
  * @return string Local datetime string in 'Y-m-d\TH:i' format (empty string if input is null/empty)
@@ -525,43 +510,27 @@ function updateConfig(string $key, $value): bool {
     // Update the value
     $config[$key] = $value;
     
-    // Write back to file, preserving structure
-    $content = "<?php\nreturn [\n";
+    // var_export escapes every value correctly
+    $content = "<?php\nreturn " . var_export($config, true) . ";\n";
     
-    foreach ($config as $k => $v) {
-        if (is_array($v)) {
-            $content .= "    '{$k}' => [\n";
-            foreach ($v as $subKey => $subValue) {
-                $subValueEscaped = addslashes($subValue);
-                $content .= "        '{$subKey}' => '{$subValueEscaped}',\n";
-            }
-            $content .= "    ],\n";
-        } elseif (is_bool($v)) {
-            $content .= "    '{$k}' => " . ($v ? 'true' : 'false') . ",\n";
-        } elseif (is_numeric($v) && !is_string($v)) {
-            $content .= "    '{$k}' => {$v},\n";
-        } else {
-            // Handle special cases for existing config keys
-            $vEscaped = addslashes($v);
-            $comment = '';
-            if ($k === 'password_hash') {
-                $comment = ' // password_hash (bcrypt/argon2)';
-            }
-            $content .= "    '{$k}' => '{$vEscaped}',{$comment}\n";
+    // Write to a temporary file and swap it in, so a crash cannot leave a broken config.
+    // The name ends in .php, so the web server never delivers its content.
+    $tempFile = dirname($configFile) . '/config.' . bin2hex(random_bytes(8)) . '.tmp.php';
+    $result = @file_put_contents($tempFile, $content) === strlen($content);
+    if ($result) {
+        $mode = @fileperms($configFile);
+        if ($mode !== false) {
+            @chmod($tempFile, $mode & 0777);
         }
+        $result = @rename($tempFile, $configFile);
     }
-    
-    $content .= "];\n";
-    
-    // Create backup before writing
-    $backupFile = $configFile . '.backup.' . time();
-    @copy($configFile, $backupFile);
-    
-    $result = file_put_contents($configFile, $content) !== false;
-    
-    // Remove backup if write was successful
-    if ($result && file_exists($backupFile)) {
-        @unlink($backupFile);
+    if (!$result) {
+        // The folder may be read-only while the file itself is writable
+        @unlink($tempFile);
+        $result = file_put_contents($configFile, $content, LOCK_EX) !== false;
+    }
+    if ($result && function_exists('opcache_invalidate')) {
+        @opcache_invalidate($configFile, true);
     }
     
     return $result;

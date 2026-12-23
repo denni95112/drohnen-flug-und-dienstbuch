@@ -1,257 +1,97 @@
-// Documents JavaScript with API integration
+// Documents: list with search, upload and delete (admin)
 
-// Get CSRF token
-function getCsrfToken() {
-    const csrfInput = document.querySelector('input[name="csrf_token"]');
-    return csrfInput ? csrfInput.value : '';
-}
-
-// Show message
-function showMessage(message, type = 'success') {
-    const container = document.getElementById(type === 'success' ? 'message-container' : 'error-container');
-    if (container) {
-        container.innerHTML = `<p class="${type}">${escapeHtml(message)}</p>`;
-        setTimeout(() => {
-            container.innerHTML = '';
-        }, 5000);
-    }
-}
-
-// Escape HTML
-function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
-}
-
-// Format date for display
-function formatDate(dateString) {
-    if (!dateString) return '';
-    const date = new Date(dateString);
-    return date.toLocaleString('de-DE');
-}
-
-// Format file size
-function formatFileSize(bytes) {
-    if (bytes === 0) return '0 Bytes';
-    const k = 1024;
-    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
-}
-
-// Store all documents for filtering
+const MAX_FILE_SIZE = 10 * 1024 * 1024; // Same limit as in api/documents.php
 let allDocuments = [];
 
-// Filter and display documents
-function displayDocuments(documents) {
-    const tbody = document.getElementById('documents-tbody');
-    if (!tbody) return;
-    
-    tbody.innerHTML = '';
-    
-    if (documents.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5">Keine Dokumente gefunden</td></tr>';
-    } else {
-        documents.forEach(doc => {
-            const row = document.createElement('tr');
-            const basePath = window.basePath || '';
-            
-            row.innerHTML = `
-                <td>${escapeHtml(doc.original_filename)}</td>
-                <td>${escapeHtml(doc.description || '-')}</td>
-                <td class="file-size">${formatFileSize(doc.file_size)}</td>
-                <td>${formatDate(doc.uploaded_at)}</td>
-                <td>
-                    <div class="action-buttons">
-                        <a href="${basePath}pages/documents.php?preview_file=true&document_id=${doc.id}" target="_blank" class="btn-preview">Vorschau</a>
-                        <a href="${basePath}pages/documents.php?download_file=true&document_id=${doc.id}" class="btn-download">Herunterladen</a>
-                        ${window.isAdmin ? `
-                            <button type="button" class="btn-delete delete-document-btn" data-document-id="${doc.id}">
-                                Löschen
-                            </button>
-                        ` : ''}
-                    </div>
-                </td>
-            `;
-            
-            tbody.appendChild(row);
-        });
-        
-        // Attach event listeners
-        attachEventListeners();
+function formatFileSize(bytes) {
+    const units = ['Byte', 'KB', 'MB', 'GB'];
+    let size = Number(bytes) || 0;
+    let unit = 0;
+    while (size >= 1024 && unit < units.length - 1) {
+        size /= 1024;
+        unit++;
     }
+    return size.toLocaleString('de-DE', { maximumFractionDigits: unit > 1 ? 1 : 0 }) + ' ' + units[unit];
 }
 
-// Filter documents based on search query
-function filterDocuments(searchQuery) {
-    if (!searchQuery || searchQuery.trim() === '') {
-        displayDocuments(allDocuments);
-        return;
-    }
-    
-    const query = searchQuery.toLowerCase().trim();
-    const filtered = allDocuments.filter(doc => {
-        const filename = (doc.original_filename || '').toLowerCase();
-        const description = (doc.description || '').toLowerCase();
-        return filename.includes(query) || description.includes(query);
-    });
-    
-    displayDocuments(filtered);
+function documentRowHtml(doc) {
+    const name = escapeHtml(doc.original_filename);
+    const url = `${window.basePath || ''}pages/documents.php?document_id=${doc.id}`;
+    return `
+        <div class="row record" data-document-id="${doc.id}">
+            <div>
+                <strong>${name}</strong>
+                ${doc.description ? `<p>${escapeHtml(doc.description)}</p>` : ''}
+                <p class="sub">${formatFileSize(doc.file_size)}, hochgeladen am ${formatDateTime(doc.uploaded_at)}</p>
+            </div>
+            <div class="actions">
+                <a href="${url}&preview_file=true" target="_blank" class="btn btn-small btn-preview" aria-label="Vorschau: ${name}">Vorschau</a>
+                <a href="${url}&download_file=true" class="btn btn-small btn-download" aria-label="Herunterladen: ${name}">${icon('download')}Herunterladen</a>
+                ${window.isAdmin ? `<button type="button" class="btn btn-small btn-danger delete-document-btn" data-document-id="${doc.id}" aria-label="Löschen: ${name}">Löschen</button>` : ''}
+            </div>
+        </div>`;
 }
 
-// Fetch documents from API
+function renderDocuments() {
+    const query = document.getElementById('search-documents').value.toLowerCase().trim();
+    const visible = allDocuments.filter(doc =>
+        `${doc.original_filename || ''}\n${doc.description || ''}`.toLowerCase().includes(query));
+    
+    document.getElementById('document-summary').textContent = allDocuments.length === 0 ? 'Noch keine Dokumente hochgeladen'
+        : allDocuments.length === 1 ? '1 Dokument' : `${allDocuments.length} Dokumente`;
+    const list = document.getElementById('documents-list');
+    list.hidden = false;
+    list.innerHTML = visible.map(documentRowHtml).join('') || `<p class="empty">${
+        allDocuments.length ? 'Kein Dokument passt zu dieser Suche.'
+            : window.isAdmin ? 'Lade zum Beispiel Handbücher oder Checklisten als PDF hoch.'
+                : 'Ein Admin kann hier PDF-Dateien für alle bereitstellen.'}</p>`;
+}
+
 async function fetchDocuments() {
-    const tbody = document.getElementById('documents-tbody');
-    const loading = document.getElementById('loading-indicator');
-    
-    if (loading) loading.style.display = 'block';
-    
     try {
-        const basePath = window.basePath || '';
-        const response = await fetch(`${basePath}api/documents.php?action=list`);
-        const data = await response.json();
-        
-        if (data.success) {
-            // Store all documents for filtering
-            allDocuments = data.data.documents;
-            
-            // Get current search query
-            const searchInput = document.getElementById('search-documents');
-            const searchQuery = searchInput ? searchInput.value : '';
-            
-            // Display filtered documents
-            filterDocuments(searchQuery);
-        } else {
-            showMessage(data.error || 'Fehler beim Laden der Dokumente', 'error');
-        }
+        allDocuments = (await apiRequest('documents.php?action=list')).documents;
+        renderDocuments();
     } catch (error) {
-        console.error('Error fetching documents:', error);
-        showMessage('Fehler beim Laden der Dokumente: ' + error.message, 'error');
-    } finally {
-        if (loading) loading.style.display = 'none';
+        document.getElementById('document-summary').textContent = 'Dokumente nicht geladen';
+        showMessage(error.message, 'error');
     }
 }
 
-// Upload document
-async function uploadDocument(formData) {
-    const submitBtn = document.querySelector('#upload-document-form button[type="submit"]');
-    const originalText = submitBtn.textContent;
-    submitBtn.disabled = true;
-    submitBtn.textContent = 'Wird hochgeladen...';
+async function uploadDocument() {
+    const file = document.getElementById('document_file').files[0];
+    if (!file) throw new Error('Bitte wähle eine PDF-Datei aus.');
+    if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+        throw new Error('Nur PDF-Dateien sind erlaubt.');
+    }
+    if (file.size > MAX_FILE_SIZE) throw new Error('Die Datei ist zu groß. Erlaubt sind höchstens 10 MB.');
     
+    const formData = new FormData();
+    formData.append('document_file', file);
+    const description = document.getElementById('document_description').value.trim();
+    if (description) formData.append('description', description);
+    await apiRequest('documents.php?action=upload', 'POST', formData);
+}
+
+async function deleteDocument(doc) {
+    if (!confirm(`Dokument „${doc.original_filename}“ wirklich löschen?`)) return;
     try {
-        const basePath = window.basePath || '';
-        const response = await fetch(`${basePath}api/documents.php?action=upload`, {
-            method: 'POST',
-            body: formData
-        });
-        
-        const data = await response.json();
-        
-        if (data.success) {
-            showMessage('Dokument erfolgreich hochgeladen und verschlüsselt', 'success');
-            document.getElementById('upload-document-form').reset();
-            await fetchDocuments();
-        } else {
-            showMessage(data.error || 'Fehler beim Hochladen des Dokuments', 'error');
-        }
+        await apiRequest(`documents.php?id=${doc.id}`, 'DELETE', {});
+        showMessage('Dokument gelöscht');
+        await fetchDocuments();
     } catch (error) {
-        console.error('Error uploading document:', error);
-        showMessage('Fehler beim Hochladen des Dokuments: ' + error.message, 'error');
-    } finally {
-        submitBtn.disabled = false;
-        submitBtn.textContent = originalText;
+        showMessage(error.message, 'error');
     }
 }
 
-// Delete document
-async function deleteDocument(documentId) {
-    if (!confirm('Dokument wirklich löschen?')) {
-        return;
-    }
-    
-    try {
-        const basePath = window.basePath || '';
-        const response = await fetch(`${basePath}api/documents.php?id=${documentId}`, {
-            method: 'DELETE',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-                csrf_token: getCsrfToken()
-            })
-        });
-        
-        const data = await response.json();
-        
-        if (data.success) {
-            showMessage('Dokument erfolgreich gelöscht', 'success');
-            await fetchDocuments();
-        } else {
-            showMessage(data.error || 'Fehler beim Löschen des Dokuments', 'error');
-        }
-    } catch (error) {
-        console.error('Error deleting document:', error);
-        showMessage('Fehler beim Löschen des Dokuments: ' + error.message, 'error');
-    }
-}
-
-// Attach event listeners
-function attachEventListeners() {
-    // Delete buttons
-    document.querySelectorAll('.delete-document-btn').forEach(btn => {
-        btn.addEventListener('click', function() {
-            const documentId = this.getAttribute('data-document-id');
-            deleteDocument(documentId);
-        });
-    });
-}
-
-// Initialize on page load
 document.addEventListener('DOMContentLoaded', function() {
-    // Fetch documents on load
     fetchDocuments();
     
-    // Search input handler
-    const searchInput = document.getElementById('search-documents');
-    if (searchInput) {
-        searchInput.addEventListener('input', function() {
-            filterDocuments(this.value);
-        });
-    }
-    
-    // Upload form handler
-    const uploadForm = document.getElementById('upload-document-form');
-    if (uploadForm) {
-        uploadForm.addEventListener('submit', async function(e) {
-            e.preventDefault();
-            
-            const fileInput = document.getElementById('document_file');
-            const file = fileInput.files[0];
-            
-            if (!file) {
-                showMessage('Bitte wählen Sie eine PDF-Datei aus', 'error');
-                return;
-            }
-            
-            // Validate file type
-            if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
-                showMessage('Nur PDF-Dateien sind erlaubt', 'error');
-                return;
-            }
-            
-            // Create FormData
-            const formData = new FormData();
-            formData.append('document_file', file);
-            formData.append('csrf_token', getCsrfToken());
-            
-            const description = document.getElementById('document_description').value;
-            if (description) {
-                formData.append('description', description);
-            }
-            
-            await uploadDocument(formData);
-        });
-    }
+    document.getElementById('search-documents').addEventListener('input', renderDocuments);
+    document.getElementById('documents-list').addEventListener('click', event => {
+        const button = event.target.closest('.delete-document-btn');
+        const doc = button && allDocuments.find(d => String(d.id) === button.dataset.documentId);
+        if (doc) deleteDocument(doc);
+    });
+    // Only admins get this dialog
+    handleDialogForm('upload-document-form', uploadDocument, fetchDocuments, 'Dokument hochgeladen und verschlüsselt');
 });

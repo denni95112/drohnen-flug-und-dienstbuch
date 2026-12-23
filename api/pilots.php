@@ -11,6 +11,7 @@ initApiEndpoint(true, false);
 
 $dbPath = getDatabasePath();
 $db = new SQLite3($dbPath);
+$db->busyTimeout(5000);
 $db->enableExceptions(true);
 $db->exec('PRAGMA foreign_keys = ON');
 
@@ -67,7 +68,7 @@ function computeIsLockedLicense(array $row): bool {
         return false;
     }
     $hasValidLicense = false;
-    $currentDate = new DateTime('now', new DateTimeZone('UTC'));
+    $currentDate = getLicenseReferenceDate();
     if (!empty($row['a1_a3_license_valid_until'])) {
         $validUntil = new DateTime($row['a1_a3_license_valid_until'], new DateTimeZone('UTC'));
         if ($validUntil >= $currentDate) {
@@ -194,10 +195,12 @@ function handleDeletePilot($db, $pilotId) {
     verifyApiCsrf();
     
     if ($pilotId <= 0) {
-        sendErrorResponse('Invalid pilot ID', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte wähle einen Piloten aus.', 'VALIDATION_ERROR', 400);
     }
     
     try {
+        ensureNoFlights($db, 'pilot_id', $pilotId, 'Pilot kann nicht gelöscht werden, weil Flüge eingetragen sind. Bitte stattdessen deaktivieren.');
+        
         $stmt = $db->prepare('DELETE FROM pilots WHERE id = :id');
         $stmt->bindValue(':id', $pilotId, SQLITE3_INTEGER);
         
@@ -229,7 +232,7 @@ function handleUpdatePilot($db, $pilotId) {
     $data = getJsonRequest();
     
     if ($pilotId <= 0) {
-        sendErrorResponse('Invalid pilot ID', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte wähle einen Piloten aus.', 'VALIDATION_ERROR', 400);
     }
     
     $name = trim($data['name'] ?? '');
@@ -351,7 +354,7 @@ function handleUpdatePilotMinutes($db, $pilotId) {
     $data = getJsonRequest();
     
     if ($pilotId <= 0) {
-        sendErrorResponse('Invalid pilot ID', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte wähle einen Piloten aus.', 'VALIDATION_ERROR', 400);
     }
     
     $minutes = max(1, intval($data['minutes_of_flights_needed'] ?? 0));

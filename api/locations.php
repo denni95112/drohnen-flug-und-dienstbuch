@@ -11,6 +11,7 @@ initApiEndpoint(true, false);
 
 $dbPath = getDatabasePath();
 $db = new SQLite3($dbPath);
+$db->busyTimeout(5000);
 $db->enableExceptions(true);
 $db->exec('PRAGMA foreign_keys = ON');
 
@@ -118,14 +119,14 @@ function handleCreateLocation($db) {
     require_once __DIR__ . '/../includes/utils.php';
     
     if (empty($locationName)) {
-        sendErrorResponse('Bitte geben Sie einen Standortnamen ein.', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte gib einen Namen für den Standort ein.', 'VALIDATION_ERROR', 400);
     }
     
     $validLat = validateLatitude($latitude);
     $validLng = validateLongitude($longitude);
     
     if ($validLat === false || $validLng === false) {
-        sendErrorResponse('Bitte geben Sie gültige Koordinaten ein.', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte gib gültige Koordinaten ein.', 'VALIDATION_ERROR', 400);
     }
     
     try {
@@ -176,15 +177,15 @@ function handleUpdateLocation($db) {
     $createdAt = isset($data['created_at']) ? trim($data['created_at']) : null;
     
     if ($locationId <= 0) {
-        sendErrorResponse('Invalid location ID', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Standort nicht gefunden.', 'VALIDATION_ERROR', 400);
     }
     
     if (empty($locationName)) {
-        sendErrorResponse('Bitte geben Sie einen Standortnamen ein.', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte gib einen Namen für den Standort ein.', 'VALIDATION_ERROR', 400);
     }
     
     if (empty($createdAt)) {
-        sendErrorResponse('Bitte geben Sie ein Datum ein.', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte gib ein Datum ein.', 'VALIDATION_ERROR', 400);
     }
     
     try {
@@ -234,11 +235,17 @@ function handleUploadFile($db) {
     verifyApiCsrf();
     
     if (!isset($_POST['location_id']) || !isset($_FILES['location_file'])) {
-        sendErrorResponse('Location ID and file are required', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Bitte wähle eine Datei aus.', 'VALIDATION_ERROR', 400);
     }
     
     $locationId = intval($_POST['location_id']);
     $file = $_FILES['location_file'];
+    
+    $stmt = $db->prepare('SELECT id FROM flight_locations WHERE id = :id');
+    $stmt->bindValue(':id', $locationId, SQLITE3_INTEGER);
+    if (!$stmt->execute()->fetchArray(SQLITE3_ASSOC)) {
+        sendErrorResponse('Standort nicht gefunden.', 'LOCATION_NOT_FOUND', 404);
+    }
     
     // Validate file upload
     if ($file['error'] !== UPLOAD_ERR_OK) {
@@ -285,7 +292,7 @@ function handleUploadFile($db) {
         // Sanitize filename
         $originalName = basename($file['name']);
         $safeName = preg_replace('/[^a-zA-Z0-9._-]/', '_', $originalName);
-        $safeName = substr($safeName, 0, 255);
+        $safeName = substr($safeName, -200); // File systems allow 255 characters including ID and .enc
         
         // Read file content
         $fileContent = file_get_contents($file['tmp_name']);
@@ -317,7 +324,11 @@ function handleUploadFile($db) {
         $fullPath = __DIR__ . '/../' . $encryptedFilePath;
         
         // Store IV with encrypted file
-        file_put_contents($fullPath, $ivHex . ':' . $encryptedContent);
+        $fileData = $ivHex . ':' . $encryptedContent;
+        if (@file_put_contents($fullPath, $fileData) !== strlen($fileData)) {
+            @unlink($fullPath);
+            sendErrorResponse('Datei konnte nicht gespeichert werden. Bitte Schreibrechte und Speicherplatz prüfen.', 'UPLOAD_ERROR', 500);
+        }
         
         // Update database
         $stmt = $db->prepare('UPDATE flight_locations SET file_path = :file_path WHERE id = :id');
@@ -345,7 +356,7 @@ function handleDeleteLocation($db, $locationId) {
     verifyApiCsrf();
     
     if ($locationId <= 0) {
-        sendErrorResponse('Invalid location ID', 'VALIDATION_ERROR', 400);
+        sendErrorResponse('Standort nicht gefunden.', 'VALIDATION_ERROR', 400);
     }
     
     try {
@@ -356,6 +367,8 @@ function handleDeleteLocation($db, $locationId) {
         $location = $result->fetchArray(SQLITE3_ASSOC);
         
         // Delete location
+        ensureNoFlights($db, 'flight_location_id', $locationId, 'Standort kann nicht gelöscht werden, weil Flüge eingetragen sind.');
+        
         $stmt = $db->prepare('DELETE FROM flight_locations WHERE id = :id');
         $stmt->bindValue(':id', $locationId, SQLITE3_INTEGER);
         
