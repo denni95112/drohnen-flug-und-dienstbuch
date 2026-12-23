@@ -75,7 +75,7 @@ Weitere Bilder stehen bei den jeweiligen Seiten im [Wiki](https://github.com/den
 Als Admin unter „Verwaltung“ das Update-Tool öffnen. Ablauf und manuelles Update: [Updates](https://github.com/denni95112/drohnen-flug-und-dienstbuch/wiki/Updates).
 
 > [!WARNING]
-> **Update von Version 1.1.8 oder älter:** Der alte Updater löscht die Datenbank, wenn sie im Programmordner liegt (z. B. in `db/`). Vor dem Update die Datenbank herunterladen und die Datei `updater/updater.php` auf dem Server durch die aus dem [neuen Release](https://github.com/denni95112/drohnen-flug-und-dienstbuch/releases/latest) ersetzen.
+> **Update von Version 1.1.9 oder älter:** Vorher die Datenbank herunterladen und die Datei `updater/updater.php` auf dem Server durch die aus dem [neuen Release](https://github.com/denni95112/drohnen-flug-und-dienstbuch/releases/latest) ersetzen. Der Updater bis 1.1.8 löscht eine Datenbank im Programmordner (z. B. `db/drone-dashboard-database.sqlite`), der von 1.1.9 löscht Programmdateien, wenn das Release nicht vollständig entpackt wurde.
 
 ---
 

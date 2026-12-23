@@ -6,6 +6,19 @@
 
 $changelog = [
     [
+        'version' => '1.1.10',
+        'date' => '2026-12-23',
+        'changes' => [
+            'Neues Design und alle weiteren Neuerungen: siehe Version 1.1.9',
+        ],
+        'bugfixes' => [
+            'Updater löschte Programmdateien und meldete trotzdem Erfolg, wenn das Release auf dem Server nicht vollständig entpackt wurde. Jetzt bricht er vorher ab und ändert nichts',
+            'Updater bricht ab, wenn das Backup unvollständig ist, statt es am Ende zurückzukopieren',
+        ],
+        'new_features' => [
+        ]
+    ],
+    [
         'version' => '1.1.9',
         'date' => '2026-12-23',
         'changes' => [
