@@ -158,7 +158,7 @@ Migrationen liegen in `migrations/` (Format: `001_beschreibung.php`). Ausführen
 
 | Branch | Wirkung eines Pushs |
 |--------|---------------------|
-| `staging` | Beta als GitHub-Pre-release, z. B. `1.2.3-beta.1`. Installierte Apps bieten sie nicht als Update an. |
+| `staging` | Beta als GitHub-Pre-release, z. B. `1.2.3-beta.1`. Installierte Apps bieten sie nur an, wenn unter „Verwaltung“ → „Updates“ die Beta-Versionen angehakt sind. |
 | `release` | Neues Release, z. B. `1.2.3`. Installierte Apps bieten es als Update an. |
 
 Vorher `APP_VERSION` in `includes/version.php` erhöhen und die Version in `includes/changelog_data.php` eintragen. Ist die Version schon veröffentlicht, passiert nichts.

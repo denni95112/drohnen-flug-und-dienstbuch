@@ -13,6 +13,7 @@ $changelog = [
         'bugfixes' => [
         ],
         'new_features' => [
+            'Beta-Updates: in der Verwaltung wählbar, ob auch Beta-Versionen als Update angeboten werden (Standard aus)',
             'Jahresbericht: Flüge, Flugstunden, Einsätze und Dienste je Jahr, Pilot und Drohne mit Vergleich zum Vorjahr, zum Drucken oder als PDF',
         ]
     ],

@@ -176,11 +176,20 @@ function logError(string $message, array $context = []): void {
  * @param string $currentVersion Current application version
  * @param string $owner GitHub repository owner
  * @param string $repo GitHub repository name
+ * @param bool $beta Also offer betas
  * @return array|null Returns array with 'available' (bool), 'version' (string), 'url' (string) or null on error
  */
-function checkGitHubVersion(string $currentVersion, string $owner, string $repo): ?array {
+function checkGitHubVersion(string $currentVersion, string $owner, string $repo, bool $beta = false): ?array {
+    require_once __DIR__ . '/release_channel.php';
     $cacheFile = __DIR__ . '/../logs/github_version_cache.json';
     $cacheTime = 3600;
+    
+    // The answer for the other choice is useless
+    $cache = file_exists($cacheFile) ? json_decode((string)@file_get_contents($cacheFile), true) : null;
+    if (is_array($cache) && !empty($cache['beta']) !== $beta) {
+        @unlink($cacheFile);
+        clearstatcache(true, $cacheFile);
+    }
     
     // Check cache, but validate that cached data is still relevant
     if (file_exists($cacheFile)) {
@@ -206,7 +215,7 @@ function checkGitHubVersion(string $currentVersion, string $owner, string $repo)
         }
     }
     
-    // Fetch all releases to find the latest non-draft, non-prerelease release
+    // Fetch all releases to find the latest one
     // This is more reliable than /releases/latest which can be cached
     $url = "https://api.github.com/repos/{$owner}/{$repo}/releases";
     $response = null;
@@ -280,6 +289,7 @@ function checkGitHubVersion(string $currentVersion, string $owner, string $repo)
         @file_put_contents($cacheFile, json_encode([
             'timestamp' => time(),
             'failed' => true,
+            'beta' => $beta,
             'data' => $data
         ]));
         return $data;
@@ -297,21 +307,7 @@ function checkGitHubVersion(string $currentVersion, string $owner, string $repo)
         return null;
     }
     
-    // Find the latest non-draft, non-prerelease release
-    $latestRelease = null;
-    foreach ($releases as $release) {
-        if (isset($release['draft']) && $release['draft'] === true) {
-            continue;
-        }
-        if (isset($release['prerelease']) && $release['prerelease'] === true) {
-            continue;
-        }
-        if (!isset($release['tag_name'])) {
-            continue;
-        }
-        $latestRelease = $release;
-        break; // Releases are already sorted by date, newest first
-    }
+    $latestRelease = findLatestRelease($releases, $beta);
     
     if (!$latestRelease || !isset($latestRelease['tag_name'])) {
         // No valid release found, return cached data if available
@@ -340,6 +336,7 @@ function checkGitHubVersion(string $currentVersion, string $owner, string $repo)
     
     @file_put_contents($cacheFile, json_encode([
         'timestamp' => time(),
+        'beta' => $beta,
         'data' => $result
     ]));
     

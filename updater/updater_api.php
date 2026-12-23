@@ -131,7 +131,7 @@ try {
             
             // Validate version format
             $version = ltrim($version, 'v');
-            if (!preg_match('/^\d+\.\d+\.\d+$/', $version)) {
+            if (!preg_match('/^\d+\.\d+\.\d+' . (!empty($config['beta_updates']) ? '(-beta\.\d+)?' : '') . '$/', $version)) {
                 http_response_code(400);
                 echo json_encode([
                     'success' => false,
