@@ -6,6 +6,17 @@
 
 $changelog = [
     [
+        'version' => '1.1.11',
+        'date' => '2026-12-23',
+        'changes' => [
+        ],
+        'bugfixes' => [
+        ],
+        'new_features' => [
+            'Jahresbericht: Flüge, Flugstunden, Einsätze und Dienste je Jahr, Pilot und Drohne mit Vergleich zum Vorjahr, zum Drucken oder als PDF',
+        ]
+    ],
+    [
         'version' => '1.1.10',
         'date' => '2026-12-23',
         'changes' => [
