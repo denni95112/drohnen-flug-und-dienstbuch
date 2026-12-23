@@ -9,33 +9,37 @@ Eine Progressive Web App (PWA) zur Verwaltung von Drohnen-Flugprotokollen, Pilot
 ## ✨ Funktionen
 
 - ✈️ **Flugprotokoll-Verwaltung** – Flüge erfassen, starten und beenden
-- 🎮 **Simulator Stunden** – Gemeinsame Simulatorzeit für mehrere Piloten eintragen, zählt als Flugzeit
+- 🎮 **[Simulator Stunden](https://github.com/denni95112/drohnen-flug-und-dienstbuch/wiki/Simulator-Stunden)** – Gemeinsame Simulatorzeit für mehrere Piloten eintragen, zählt als Flugzeit
 - 👨‍✈️ **Pilot-Verwaltung** – Lizenzverwaltung, Mindestflugzeiten
 - 🔋 **Batterie-Verfolgung** – Nutzung pro Drohne überwachen
 - 📍 **Standort-Verwaltung** – Flugstandorte mit GPS und optionalen Datei-Uploads
 - 📄 **Dokumenten-Verwaltung** – PDF-Dokumente verschlüsselt hochladen und teilen
-- 📊 **Dashboard** – Pilotstatus, Flugstart/-ende
+- 📊 **Startseite** – Wer ist startbereit, wer ist in der Luft, wem fehlt Flugzeit; Flüge starten und landen
 - 📅 **Dienstbuch** – Dienste, Einsätze und Verwaltungstermine
 - 🔐 **Authentifizierung** – Passwort + Admin-Rechte
 - 🛠️ **Admin-Seite** – Datenbank, Einstellungen, Logo, Passwörter; [API-Tokens](https://github.com/denni95112/drohnen-flug-und-dienstbuch/wiki/Admin-Seite) für externen API-Zugriff (z. B. Einsatztagebuch)
+- 🌗 **Oberfläche** – Für Handy, Tablet und PC, helle und dunkle Ansicht
 - 📱 **PWA** – Installierbar als App ([Anleitung](https://github.com/denni95112/drohnen-flug-und-dienstbuch/wiki/PWA-installieren))
 
 ---
 
 ## 📸 Screenshots
 
-<p float="left">
-   <img src="https://github.com/user-attachments/assets/07de6c74-dc8a-4746-9fbe-101998a8f5d9" width="150" />
-   <img src="https://github.com/user-attachments/assets/625e8bb9-9485-442f-ad31-0f6a1f5d4b3d" width="150" />
-   <img src="https://github.com/user-attachments/assets/2dd989d9-cc3d-4f84-a162-525ec71fa360" width="150" />
-   <img src="https://github.com/user-attachments/assets/591f6b35-9737-4032-9757-8fe449710238" width="150" />
-   <img src="https://github.com/user-attachments/assets/02bb5f7e-3e60-4668-8733-0bcd1ded68e7" width="150" />
-   <img src="https://github.com/user-attachments/assets/00aa9c68-4618-4dbd-9d57-df6be941291a" width="150" />
-   <img src="https://github.com/user-attachments/assets/45752509-dde8-47d8-8bda-91aa61d3257c" width="150" />
-   <img src="https://github.com/user-attachments/assets/800f5b66-d8d3-4085-ab3a-52a588091afc" width="150" />
-   <img src="https://github.com/user-attachments/assets/4f86f898-8aff-413e-9e54-1abdf46f0d52" width="150" />
-   <img src="https://github.com/user-attachments/assets/1f14e56f-400f-4da9-bb1a-5b722406eb8c" width="150" />
+<p>
+  <a href="https://raw.githubusercontent.com/wiki/denni95112/drohnen-flug-und-dienstbuch/images/dashboard.png"><img src="https://raw.githubusercontent.com/wiki/denni95112/drohnen-flug-und-dienstbuch/images/dashboard.png" alt="Startseite mit Pilotenstatus" width="400" /></a>
+  <a href="https://raw.githubusercontent.com/wiki/denni95112/drohnen-flug-und-dienstbuch/images/fluege.png"><img src="https://raw.githubusercontent.com/wiki/denni95112/drohnen-flug-und-dienstbuch/images/fluege.png" alt="Flüge" width="400" /></a>
+  <a href="https://raw.githubusercontent.com/wiki/denni95112/drohnen-flug-und-dienstbuch/images/dienstbuch.png"><img src="https://raw.githubusercontent.com/wiki/denni95112/drohnen-flug-und-dienstbuch/images/dienstbuch.png" alt="Dienstbuch" width="400" /></a>
+  <a href="https://raw.githubusercontent.com/wiki/denni95112/drohnen-flug-und-dienstbuch/images/piloten.png"><img src="https://raw.githubusercontent.com/wiki/denni95112/drohnen-flug-und-dienstbuch/images/piloten.png" alt="Piloten" width="400" /></a>
 </p>
+
+<p>
+  <a href="https://raw.githubusercontent.com/wiki/denni95112/drohnen-flug-und-dienstbuch/images/handy-dashboard.png"><img src="https://raw.githubusercontent.com/wiki/denni95112/drohnen-flug-und-dienstbuch/images/handy-dashboard.png" alt="Startseite am Handy" width="190" /></a>
+  <a href="https://raw.githubusercontent.com/wiki/denni95112/drohnen-flug-und-dienstbuch/images/handy-dashboard-dunkel.png"><img src="https://raw.githubusercontent.com/wiki/denni95112/drohnen-flug-und-dienstbuch/images/handy-dashboard-dunkel.png" alt="Startseite am Handy, dunkle Ansicht" width="190" /></a>
+  <a href="https://raw.githubusercontent.com/wiki/denni95112/drohnen-flug-und-dienstbuch/images/handy-fluege.png"><img src="https://raw.githubusercontent.com/wiki/denni95112/drohnen-flug-und-dienstbuch/images/handy-fluege.png" alt="Flüge am Handy" width="190" /></a>
+  <a href="https://raw.githubusercontent.com/wiki/denni95112/drohnen-flug-und-dienstbuch/images/handy-menue.png"><img src="https://raw.githubusercontent.com/wiki/denni95112/drohnen-flug-und-dienstbuch/images/handy-menue.png" alt="Menü am Handy" width="190" /></a>
+</p>
+
+Weitere Bilder stehen bei den jeweiligen Seiten im [Wiki](https://github.com/denni95112/drohnen-flug-und-dienstbuch/wiki). Alle Daten sind erfunden.
 
 ---
 
@@ -44,14 +48,15 @@ Eine Progressive Web App (PWA) zur Verwaltung von Drohnen-Flugprotokollen, Pilot
 ### Anforderungen
 
 - PHP 7.4+
-- SQLite3-Erweiterung
+- SQLite3-Erweiterung, für das Update-Tool zusätzlich `zip`
+- Für Uploads bis 10 MB in der `php.ini`: `upload_max_filesize = 10M` und `post_max_size = 12M` (Vorgabe von PHP: 2 MB und 8 MB)
 - Webserver (Apache, Nginx oder IIS)
 
 ### Installation
 
-1. Repository klonen und ins Projektverzeichnis wechseln:
+1. Das [neueste Release](https://github.com/denni95112/drohnen-flug-und-dienstbuch/releases/latest) als ZIP herunterladen und entpacken oder den Branch `release` klonen:
    ```bash
-   git clone https://github.com/denni95112/drohnen-flug-und-dienstbuch.git
+   git clone --branch release https://github.com/denni95112/drohnen-flug-und-dienstbuch.git
    cd drohnen-flug-und-dienstbuch
    ```
 
@@ -59,11 +64,18 @@ Eine Progressive Web App (PWA) zur Verwaltung von Drohnen-Flugprotokollen, Pilot
 
 3. Berechtigungen setzen (Linux/Unix):
    ```bash
-   chmod -R 755 .
-   chmod -R 777 uploads/ logs/ config/
+   # Benutzer des Webservers, unter Debian/Ubuntu www-data
+   sudo chown -R www-data:www-data .
    ```
 
 4. Im Browser `http://ihre-domain/setup.php` aufrufen und die [Einrichtung](https://github.com/denni95112/drohnen-flug-und-dienstbuch/wiki/Einrichtung) durchführen.
+
+### Update
+
+Als Admin unter „Verwaltung“ das Update-Tool öffnen. Ablauf und manuelles Update: [Updates](https://github.com/denni95112/drohnen-flug-und-dienstbuch/wiki/Updates).
+
+> [!WARNING]
+> **Update von Version 1.1.8 oder älter:** Der alte Updater löscht die Datenbank, wenn sie im Programmordner liegt (z. B. in `db/`). Vor dem Update die Datenbank herunterladen und die Datei `updater/updater.php` auf dem Server durch die aus dem [neuen Release](https://github.com/denni95112/drohnen-flug-und-dienstbuch/releases/latest) ersetzen.
 
 ---
 
@@ -78,10 +90,11 @@ Die ausführliche Bedienungsanleitung mit allen Funktionen und Screenshots finde
 | Flugstandorte | [Flugstandorte](https://github.com/denni95112/drohnen-flug-und-dienstbuch/wiki/Flugstandorte) |
 | Piloten & Drohnen | [Piloten verwalten](https://github.com/denni95112/drohnen-flug-und-dienstbuch/wiki/Piloten-verwalten), [Drohnen verwalten](https://github.com/denni95112/drohnen-flug-und-dienstbuch/wiki/Drohnen-verwalten) |
 | Dienste | [Dienst hinzufügen](https://github.com/denni95112/drohnen-flug-und-dienstbuch/wiki/Dienst-hinzufügen), [Dienstbuch](https://github.com/denni95112/drohnen-flug-und-dienstbuch/wiki/Dienstbuch) |
+| Simulator | [Simulator Stunden](https://github.com/denni95112/drohnen-flug-und-dienstbuch/wiki/Simulator-Stunden) |
 | Dokumente | [Dokumente](https://github.com/denni95112/drohnen-flug-und-dienstbuch/wiki/Dokumente) |
 | Admin & Benachrichtigungen | [Admin Login](https://github.com/denni95112/drohnen-flug-und-dienstbuch/wiki/Admin-Login), [Admin-Seite (Verwaltung & API-Tokens)](https://github.com/denni95112/drohnen-flug-und-dienstbuch/wiki/Admin-Seite), [Kopfzeilen-Benachrichtigungen](https://github.com/denni95112/drohnen-flug-und-dienstbuch/wiki/Kopfzeilen-Benachrichtigungen) |
 | PWA installieren | [PWA – Als App installieren](https://github.com/denni95112/drohnen-flug-und-dienstbuch/wiki/PWA-installieren) |
-| Datenbank-Update | [Datenbank Update](https://github.com/denni95112/drohnen-flug-und-dienstbuch/wiki/Datenbank-Update) |
+| Updates | [Updates](https://github.com/denni95112/drohnen-flug-und-dienstbuch/wiki/Updates), [Datenbank Update](https://github.com/denni95112/drohnen-flug-und-dienstbuch/wiki/Datenbank-Update) |
 
 ---
 
