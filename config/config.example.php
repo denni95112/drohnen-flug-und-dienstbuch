@@ -30,6 +30,9 @@ return [
     // See https://www.php.net/manual/en/timezones.php for available timezones
     'timezone' => 'Europe/Berlin',
     
+    // Also offer betas as updates
+    'beta_updates' => false,
+    
     // Database path (relative to project root or absolute path)
     // Examples:
     //   - Relative: 'db/drone-dashboard-database.sqlite' or '../data/drone-dashboard-database.sqlite'

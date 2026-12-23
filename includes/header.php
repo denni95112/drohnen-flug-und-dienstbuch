@@ -57,7 +57,7 @@ if ($testVersionUpdate) {
     ];
     $hasUpdate = true;
 } else {
-    $versionCheck = checkGitHubVersion(APP_VERSION, GITHUB_REPO_OWNER, GITHUB_REPO_NAME);
+    $versionCheck = checkGitHubVersion(APP_VERSION, GITHUB_REPO_OWNER, GITHUB_REPO_NAME, !empty($config['beta_updates']));
     $hasUpdate = $versionCheck && $versionCheck['available'];
 }
 

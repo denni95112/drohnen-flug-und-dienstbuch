@@ -105,6 +105,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_unit'])) {
     }
 }
 
+// ---- Offer betas as updates ----
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_beta_updates'])) {
+    require_once __DIR__ . '/../includes/csrf.php';
+    verify_csrf();
+    if (updateConfig('beta_updates', !empty($_POST['beta_updates']))) {
+        header('Location: admin.php?success=' . (!empty($_POST['beta_updates']) ? 'beta_an' : 'beta_aus'));
+        exit;
+    }
+}
+
 // ---- Update admin password ----
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_admin_password'])) {
     require_once __DIR__ . '/../includes/csrf.php';
@@ -226,6 +236,8 @@ $dbExists = file_exists($databasePath) && filesize($databasePath) > 0;
         'db_geloescht' => 'Die Datenbank wurde gelöscht.',
         'db_neu_erstellt' => 'Die Datenbank wurde neu angelegt.',
         'einheit_geaendert' => 'Der Name der Einheit wurde geändert.',
+        'beta_an' => 'Beta-Versionen werden jetzt als Update angeboten.',
+        'beta_aus' => 'Es werden nur noch fertige Versionen als Update angeboten.',
         'admin_passwort_geaendert' => 'Das Admin-Passwort wurde geändert.',
         'passwort_geaendert' => 'Das Anmelde-Passwort wurde geändert. Alle anderen Geräte müssen sich neu anmelden.',
         'logo_geaendert' => 'Das Logo wurde hochgeladen.',
@@ -340,10 +352,25 @@ $dbExists = file_exists($databasePath) && filesize($databasePath) > 0;
         </form>
     </section>
 
+    <!-- Updates -->
+    <section class="card pad stack">
+        <h2>Updates</h2>
+        <p class="sub">Installiert ist Version <?= htmlspecialchars(APP_VERSION) ?>. Das Update-Tool sucht neue Versionen und installiert sie.</p>
+        <form method="post" action="admin.php" class="stack">
+            <?php csrf_field(); ?>
+            <label class="check">
+                <input type="checkbox" name="beta_updates" value="1" aria-describedby="beta-hint"<?= !empty($config['beta_updates']) ? ' checked' : '' ?>>
+                Auch Beta-Versionen anbieten
+            </label>
+            <p class="hint" id="beta-hint">Betas enthalten neue Funktionen früher, können aber Fehler haben. Lade vor jedem Beta-Update die Datenbank herunter. Ohne Haken bekommst du nur fertige Versionen.</p>
+            <div><button type="submit" name="save_beta_updates" class="btn">Auswahl speichern</button></div>
+        </form>
+        <div><a href="../updater/updater_page.php" class="btn">Update-Tool öffnen</a></div>
+    </section>
+
     <!-- Links -->
     <section class="card admin-links">
         <h2>Weitere Verwaltung</h2>
-        <a href="../updater/updater_page.php" class="nav-item"><?= icon('download') ?><span>Update-Tool<span class="hint">Neue Version suchen und installieren</span></span></a>
         <a href="migrations.php" class="nav-item"><?= icon('database') ?><span>Datenbank-Update<span class="hint">Datenbank an die installierte Version anpassen</span></span></a>
         <a href="changelog.php" class="nav-item"><?= icon('list') ?><span>Changelog<span class="hint">Änderungen aller Versionen</span></span></a>
         <a href="about.php" class="nav-item"><?= icon('info') ?><span>Über die App<span class="hint">Autor, Kontakt und Lizenz</span></span></a>

@@ -168,7 +168,8 @@
             return;
         }
         
-        if (!confirm('Jetzt auf Version ' + version + ' aktualisieren?\n\nDas Update kann einige Minuten dauern. Lass diese Seite so lange offen.')) {
+        const betaWarning = version.includes('-beta') ? 'Das ist eine Beta-Version zum Testen. Lade vorher die Datenbank herunter.\n\n' : '';
+        if (!confirm('Jetzt auf Version ' + version + ' aktualisieren?\n\n' + betaWarning + 'Das Update kann einige Minuten dauern. Lass diese Seite so lange offen.')) {
             return;
         }
         

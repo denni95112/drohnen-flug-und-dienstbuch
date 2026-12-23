@@ -16,6 +16,7 @@ class Updater {
     private $backupDir;
     private $tempDir;
     private $debugMode;
+    private $betaUpdates = false;
     
     /**
      * Constructor
@@ -76,6 +77,7 @@ class Updater {
         if (file_exists($configFile)) {
             $appConfig = include $configFile;
             $this->debugMode = isset($appConfig['debugMode']) && $appConfig['debugMode'] === true;
+            $this->betaUpdates = is_array($appConfig) && !empty($appConfig['beta_updates']);
         } else {
             $this->debugMode = false;
         }
@@ -176,21 +178,7 @@ class Updater {
                 ];
             }
             
-            // Find latest non-draft, non-prerelease
-            $latestRelease = null;
-            foreach ($releases as $release) {
-                if (isset($release['draft']) && $release['draft'] === true) {
-                    continue;
-                }
-                if (isset($release['prerelease']) && $release['prerelease'] === true) {
-                    continue;
-                }
-                if (!isset($release['tag_name'])) {
-                    continue;
-                }
-                $latestRelease = $release;
-                break;
-            }
+            $latestRelease = $this->findLatestRelease($releases);
             
             if (!$latestRelease) {
                 return [
@@ -1157,7 +1145,27 @@ class Updater {
     private function validateVersion(string $version): bool {
         // Remove 'v' prefix if present
         $version = ltrim($version, 'v');
-        // Match semantic versioning: x.y.z
-        return preg_match('/^\d+\.\d+\.\d+$/', $version) === 1;
+        // x.y.z, with the choice for betas also x.y.z-beta.n
+        return preg_match('/^\d+\.\d+\.\d+' . ($this->betaUpdates ? '(-beta\.\d+)?' : '') . '$/', $version) === 1;
+    }
+    
+    /**
+     * Highest version, betas only if they are chosen in the settings.
+     * Copy of includes/release_channel.php: this file must also work alone in older versions of the app.
+     */
+    private function findLatestRelease(array $releases): ?array {
+        $latest = null;
+        foreach ($releases as $release) {
+            $version = ltrim((string) ($release['tag_name'] ?? ''), 'v');
+            $isBeta = !empty($release['prerelease']);
+            if (!empty($release['draft']) || ($isBeta && !$this->betaUpdates)
+                || !preg_match('/^\d+\.\d+\.\d+' . ($isBeta ? '-beta\.\d+' : '') . '$/', $version)) {
+                continue;
+            }
+            if ($latest === null || version_compare($version, ltrim($latest['tag_name'], 'v'), '>')) {
+                $latest = $release;
+            }
+        }
+        return $latest;
     }
 }

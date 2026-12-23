@@ -1,7 +1,7 @@
 # Every push to "staging" publishes a beta of the upcoming version, e.g. 1.2.3-beta.1.
 #
-# Installed apps must never offer a beta as an update. All published versions ignore
-# releases that are marked as pre-release, so --prerelease below is essential.
+# Installed apps offer a beta only if an admin has chosen that in the settings. They
+# recognize betas by the pre-release mark, so --prerelease below is essential.
 name: Beta
 
 on:
