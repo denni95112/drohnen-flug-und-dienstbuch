@@ -353,7 +353,7 @@ class Updater {
                         @mkdir($destDir, 0755, true);
                     }
                     
-                    if (@copy($sourcePath, $destPath)) {
+                    if ($this->copyFile($sourcePath, $destPath)) {
                         $filesUpdated++;
                         if ($filesUpdated % 10 === 0) {
                             $this->log('Progress update', 'INFO', ['files_updated' => $filesUpdated]);
@@ -361,7 +361,7 @@ class Updater {
                     } else {
                         $filesFailed++;
                         $this->log('Failed to copy file', 'ERROR', ['file' => $file]);
-                        throw new Exception('Datei konnte nicht geschrieben werden (Schreibrechte prüfen): ' . $file);
+                        throw new Exception('Datei konnte nicht geschrieben werden (Schreibrechte und Speicherplatz prüfen): ' . $file);
                     }
                 }
             }
@@ -764,9 +764,22 @@ class Updater {
             throw new Exception('Failed to open ZIP file');
         }
         
-        // Extract all files
-        $zip->extractTo($extractPath);
+        // Files that are missing here would be deleted from the app as obsolete later,
+        // so stop at the first incomplete file (e.g. disk or quota full)
+        $complete = $zip->extractTo($extractPath);
+        for ($i = 0; $complete && $i < $zip->numFiles; $i++) {
+            $entry = $zip->statIndex($i);
+            if ($entry === false) {
+                $complete = false;
+            } elseif (substr($entry['name'], -1) !== '/') {
+                $file = $extractPath . '/' . $entry['name'];
+                $complete = is_file($file) && filesize($file) === $entry['size'];
+            }
+        }
         $zip->close();
+        if (!$complete) {
+            throw new Exception('Das Release konnte nicht vollständig entpackt werden (Speicherplatz prüfen)');
+        }
         
         // GitHub ZIPs have a top-level folder with repo name, move contents up
         $extractedDirs = glob($extractPath . '/*', GLOB_ONLYDIR);
@@ -774,12 +787,8 @@ class Updater {
             $topLevelDir = $extractedDirs[0];
             // scandir also returns dotfiles such as .htaccess
             foreach (array_diff(scandir($topLevelDir), ['.', '..']) as $name) {
-                $file = $topLevelDir . '/' . $name;
-                $dest = $extractPath . '/' . $name;
-                if (is_dir($file)) {
-                    $this->copyDirectory($file, $dest);
-                } else {
-                    @copy($file, $dest);
+                if (!@rename($topLevelDir . '/' . $name, $extractPath . '/' . $name)) {
+                    throw new Exception('Das Release konnte nicht vollständig entpackt werden: ' . $name);
                 }
             }
             $this->deleteDirectory($topLevelDir);
@@ -898,7 +907,10 @@ class Updater {
                     if (!is_dir($destPath)) {
                         @mkdir($destPath, 0755, true);
                     }
-                    @copy($sourcePath, $backupPath . '/' . $protected);
+                    // The backup is copied back at the end, so it must never be incomplete
+                    if (!$this->copyFile($sourcePath, $backupPath . '/' . $protected)) {
+                        throw new Exception('Backup fehlgeschlagen: ' . $protected);
+                    }
                 } elseif (is_dir($sourcePath)) {
                     $this->copyDirectory($sourcePath, $backupPath . '/' . $protected);
                 }
@@ -920,7 +932,7 @@ class Updater {
             if (!is_dir(dirname($dest))) {
                 @mkdir(dirname($dest), 0755, true);
             }
-            if (!@copy($this->projectRoot . '/' . $file, $dest)) {
+            if (!$this->copyFile($this->projectRoot . '/' . $file, $dest)) {
                 throw new Exception('Backup fehlgeschlagen: ' . $file);
             }
         }
@@ -972,6 +984,19 @@ class Updater {
     }
     
     /**
+     * Copy a file and check that it arrived completely, copy() alone does not notice a full disk
+     */
+    private function copyFile(string $source, string $dest): bool {
+        clearstatcache();
+        $size = @filesize($source);
+        if ($size === false || !@copy($source, $dest)) {
+            return false;
+        }
+        clearstatcache();
+        return filesize($dest) >= $size; // the source may have grown meanwhile, e.g. a log
+    }
+    
+    /**
      * Copy directory recursively
      * @param string $source Source directory
      * @param string $dest Destination directory
@@ -993,8 +1018,9 @@ class Updater {
                 if (!is_dir($destPath)) {
                     @mkdir($destPath, 0755, true);
                 }
-            } else {
-                @copy($file->getPathname(), $destPath);
+            } elseif (!$this->copyFile($file->getPathname(), $destPath) && file_exists($file->getPathname())) {
+                // Temporary database files may disappear while copying, everything else is an error
+                throw new Exception('Kopieren fehlgeschlagen (Speicherplatz und Rechte prüfen): ' . $iterator->getSubPathName());
             }
         }
     }
